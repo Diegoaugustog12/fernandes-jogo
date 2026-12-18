@@ -1073,13 +1073,31 @@ async function mpDet(){
   let od;try{od=await mk('GPU')}catch(e){od=await mk('CPU')}
   return{detect:src=>Promise.resolve(od.detect(src).detections.map(d=>({class:'person',score:d.categories[0].score,bbox:[d.boundingBox.originX,d.boundingBox.originY,d.boundingBox.width,d.boundingBox.height]})))};
 }
+function workerDet(){
+  // detector em Web Worker (CPU): a inferência não trava a tela do jogo
+  return new Promise((ok,no)=>{
+    const code=["const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';let od;",
+    "(async()=>{try{const mod=await import(V+'/vision_bundle.mjs'),fs=await mod.FilesetResolver.forVisionTasks(V+'/wasm');",
+    "od=await mod.ObjectDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',delegate:'CPU'},scoreThreshold:.4,categoryAllowlist:['person'],runningMode:'IMAGE',maxResults:6});postMessage({ready:1})}catch(e){postMessage({err:String(e)})}})();",
+    "onmessage=e=>{let r=[];const b=e.data.bmp;try{if(od)r=od.detect(b).detections.map(d=>[d.boundingBox.originX,d.boundingBox.originY,d.boundingBox.width,d.boundingBox.height])}catch(x){}try{b.close()}catch(x){}postMessage({id:e.data.id,r:r})};"].join('\n');
+    let w,id=0;const pend=new Map();
+    try{w=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})))}catch(e){no(e);return}
+    const to=setTimeout(()=>{try{w.terminate()}catch(e){}no('timeout')},60000);
+    w.onerror=e=>{clearTimeout(to);no(e)};
+    w.onmessage=e=>{const d=e.data;
+      if(d.ready){clearTimeout(to);ok({detect:src=>{const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height,k=320/Math.max(sw,sh);
+        return createImageBitmap(src,{resizeWidth:Math.max(1,Math.round(sw*k)),resizeHeight:Math.max(1,Math.round(sh*k))}).then(bmp=>new Promise(res=>{const i=++id;pend.set(i,r=>res(r.map(b=>({class:'person',bbox:b.map(v=>v/k)}))));w.postMessage({id:i,bmp:bmp},[bmp])}))}})}
+      else if(d.err){clearTimeout(to);try{w.terminate()}catch(x){}no(d.err)}
+      else{const f=pend.get(d.id);if(f){pend.delete(d.id);f(d.r)}}};
+  });
+}
 function cocoDet(){
   const L=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
   return L('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js').then(()=>L('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')).then(()=>cocoSsd.load({base:'lite_mobilenet_v2'})).then(m=>({detect:src=>m.detect(src,6,.45)}));
 }
 function loadDet(){
   if(DET.ld)return;DET.ld=1;
-  mpDet().catch(()=>cocoDet()).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
+  workerDet().catch(()=>mpDet()).catch(()=>cocoDet()).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
 }
 function detTick(now){
   if(!DET.m||DET.busy||now-DET.ts<Math.max(qi>=2?450:200,(DET.dur||0)*4))return;
