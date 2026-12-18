@@ -96,6 +96,30 @@ main{position:relative;flex:1;margin:0 4vw}
 #over p{margin:0 0 16px;opacity:.85}
 #over button{display:block;width:100%;margin-top:10px;height:52px;border:0;font:italic 800 20px Bahnschrift;color:#0a1a10;background:#1f9d55}
 #over button.alt{background:rgba(60,90,150,.9);color:#fff}
+/* telas baixas (celular na horizontal com barra do navegador) */
+@media (max-height:430px){
+header{height:46px}.sq{width:42px;height:36px;font-size:22px}
+#nav{top:6px;gap:20px}#nav a{font-size:13px;padding:4px 0 8px;letter-spacing:2px}#nav a i{top:-12px;font-size:8px}
+#coins{padding:5px 10px;font-size:14px}#coins b{width:20px;height:20px;font-size:11px}
+.big{font-size:32px;top:8px}
+#hSvg{left:22%;right:30%;top:6%;bottom:22%}
+.skin{bottom:6px}.skin div{font-size:28px}.skin small{font-size:11px}
+.pass{top:2%}.hex{width:58px;height:64px;margin-bottom:4px}#logo{font-size:26px}.pass small{font-size:12px}
+.go{height:46px;font-size:22px;bottom:6px;width:min(40vw,360px)}
+#modes{top:56px;bottom:52px}.card small{font-size:10px}
+#camRow{bottom:8px;font-size:12px}.sw{width:64px;height:28px}.sw i{width:26px;height:20px}.sw.on i{left:34px}
+#aName{font-size:30px;top:4px}#aName small{font-size:11px}
+#aSvg{left:20%;width:38%;top:2px;bottom:100px}
+#stats{top:6px;padding:8px 12px;font-size:10px;letter-spacing:1px;width:min(36vw,380px)}.st{margin-bottom:5px}.st b{font-size:13px}.seg{margin-top:3px}.seg span{height:4px}
+#buy{top:auto;bottom:82px;height:38px;font-size:16px;width:min(36vw,380px)}
+#tabs{bottom:80px}#tabs span{padding:6px 16px;font-size:11px;letter-spacing:2px}
+#list{gap:8px;padding-bottom:2px}.wc{flex:0 0 108px;height:72px}.wc img{height:44px}.wc svg{height:40px}.wc div{height:22px;font-size:12px}.wc div em{font-size:8px}.wc u{font-size:11px}
+.panel{inset:44px 0 0;font-size:17px}
+.rbox{top:56px;gap:8px 20px}.rbox input{height:40px;font-size:18px}.fbtn{height:42px;font-size:16px;padding:0 18px}.fbtn.sm{height:38px;font-size:13px}
+#slots{top:56px;bottom:64px}.pl{padding:6px 10px;font-size:13px}
+#lBar{bottom:4px}#lHint{bottom:14px;font-size:12px}
+}
+#ui:not(.hide)~#muteBtn{display:none}
 </style>
 </head>
 <body>
@@ -108,7 +132,7 @@ main{position:relative;flex:1;margin:0 4vw}
   <header>
     <button id="back" class="sq">‹</button>
     <div id="nav"><a data-s="home">INÍCIO</a><a data-s="armory">ARSENAL</a><a data-s="stand">RANKING</a><a data-s="store">LOJA<i>GRÁTIS</i></a></div>
-    <div id="coins"><b>L</b><span id="cn">0</span><span style="color:#4fd8ff">+</span></div>
+    <div id="coins"><b>L</b><span id="cn">0</span><span style="color:#4fd8ff">+</span><button id="mute2" title="Som" style="margin-left:6px;border:0;background:none;color:#fff;font-size:18px;padding:0 4px;cursor:pointer">🔊</button><button id="fs" title="Tela cheia" style="margin-left:6px;border:0;background:none;color:#fff;font-size:22px;padding:0 4px;cursor:pointer">⛶</button></div>
   </header>
   <main>
     <section id="s-home" class="scr">
@@ -386,6 +410,9 @@ function onOri(e){
   yaw=norm(hd-a0);pitch=Math.asin(Math.max(-1,Math.min(1,fz)))/r;
 }
 
+function tglFS(){try{const d=document.documentElement,on=document.fullscreenElement||document.webkitFullscreenElement;if(on){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{const rf=d.requestFullscreen||d.webkitRequestFullscreen;rf&&rf.call(d).then&&rf.call(d).catch(()=>{});try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}}catch(e){}}
+$('fs').onclick=e=>{e.stopPropagation();tglFS()};
+addEventListener('pointerdown',function f(){removeEventListener('pointerdown',f);try{const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;if(rf&&!document.fullscreenElement&&!document.webkitFullscreenElement){const p=rf.call(d);p&&p.catch&&p.catch(()=>{});screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}}catch(e){}},{once:true});
 // ===== SOM: tudo sintetizado, 1 buffer de ruído, barramento mestre (compressor+soft clip), limite de vozes =====
 let ac,mst,nbuf=null,voices=0,muted=false,wlk=null;try{muted=localStorage.getItem('lwMute')==='1'}catch(e){}
 const R=(a,b)=>a+Math.random()*(b-a);
@@ -437,11 +464,11 @@ function music(){const c=ac,g=c.createGain(),f=c.createBiquadFilter(),l=c.create
   g.gain.value=.06;f.type='lowpass';f.frequency.value=380;l.frequency.value=.08;lg.gain.value=140;l.connect(lg);lg.connect(f.frequency);
   [55,55.4,82.4].forEach(x=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=x;o.connect(f);o.start()});
   f.connect(g);g.connect(mst);l.start()}
-function setMute(m){muted=m;try{localStorage.setItem('lwMute',m?'1':'0')}catch(e){}if(mst)mst.gain.value=m?0:.5;const b=document.getElementById('muteBtn');if(b)b.textContent=m?'🔇':'🔊'}
+function setMute(m){muted=m;try{localStorage.setItem('lwMute',m?'1':'0')}catch(e){}if(mst)mst.gain.value=m?0:.5;for(const i of['muteBtn','mute2']){const b=document.getElementById(i);if(b)b.textContent=m?'🔇':'🔊'}}
 document.addEventListener('visibilitychange',()=>{if(ac&&ac.suspend){try{document.hidden?ac.suspend():ac.resume()}catch(e){}}});
 addEventListener('pointerdown',e=>{actx();if(e.target.closest&&e.target.closest('button,a'))uiClick()},true);
 addEventListener('touchend',()=>actx(),true);
-{const b=document.createElement('button');b.id='muteBtn';b.textContent=muted?'🔇':'🔊';b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:16px;opacity:.6;padding:0';b.onclick=e=>{e.stopPropagation();setMute(!muted)};document.body.appendChild(b)}
+{const b=document.createElement('button');b.id='muteBtn';b.textContent=muted?'🔇':'🔊';b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:16px;opacity:.6;padding:0';b.onclick=e=>{e.stopPropagation();setMute(!muted)};document.body.appendChild(b);const b2=$('mute2');b2.textContent=muted?'🔇':'🔊';b2.onclick=e=>{e.stopPropagation();setMute(!muted)}}
 
 let en,fx,txts,bolts,dirs,score,hp,kills,t,spawnT,shotT,flash,hm,ammo,reloadT,recoil,zv,aimHeld,trigger,nid,last,cd=0;
 const ptr=new Map();
