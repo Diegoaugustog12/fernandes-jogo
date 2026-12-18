@@ -1066,24 +1066,51 @@ function drawSoldier(p,x,y,R,col){
 /* ---------- detecção de pessoas pela câmera (multiplayer): o tiro acerta quem aparece na tela ---------- */
 const DET={m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
 const DETON=()=>!!(MP&&cam);
+async function mpDet(){
+  // MediaPipe (EfficientDet-Lite0): mais rápido e preciso que o coco-ssd no celular
+  const imp=new Function('u','return import(u)'),V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',mod=await imp(V+'/vision_bundle.mjs'),fs=await mod.FilesetResolver.forVisionTasks(V+'/wasm');
+  const mk=d=>mod.ObjectDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',delegate:d},scoreThreshold:.4,categoryAllowlist:['person'],runningMode:'IMAGE',maxResults:6});
+  let od;try{od=await mk('GPU')}catch(e){od=await mk('CPU')}
+  return{detect:src=>Promise.resolve(od.detect(src).detections.map(d=>({class:'person',score:d.categories[0].score,bbox:[d.boundingBox.originX,d.boundingBox.originY,d.boundingBox.width,d.boundingBox.height]})))};
+}
+function cocoDet(){
+  const L=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+  return L('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js').then(()=>L('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')).then(()=>cocoSsd.load({base:'lite_mobilenet_v2'})).then(m=>({detect:src=>m.detect(src,6,.45)}));
+}
 function loadDet(){
   if(DET.ld)return;DET.ld=1;
-  const L=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
-  L('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js').then(()=>L('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')).then(()=>cocoSsd.load({base:'lite_mobilenet_v2'})).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
+  mpDet().catch(()=>cocoDet()).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
 }
 function detTick(now){
-  if(!DET.m||DET.busy||now-DET.ts<(qi>=2?380:230))return;
+  if(!DET.m||DET.busy||now-DET.ts<(qi>=2?300:140))return;
   const src=window.__detSrc||vid;if(!window.__detSrc&&vid.readyState<2)return;
   DET.busy=1;DET.ts=now;
-  DET.m.detect(src,6,.45).then(r=>{DET.bx=r.filter(o=>o.class==='person').map(o=>o.bbox);DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;DET.at=performance.now()}).catch(()=>{}).then(()=>{DET.busy=0});
+  DET.m.detect(src).then(r=>{DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;detTrack(r.filter(o=>o.class==='person').map(o=>o.bbox),performance.now())}).catch(()=>{}).then(()=>{DET.busy=0});
+}
+/* rastreia as pessoas entre detecções: suaviza o tremor e prevê o movimento */
+function detTrack(bs,now){
+  const T=DET.tr||(DET.tr=[]),used=new Set();
+  for(const b of bs){
+    const cx=b[0]+b[2]/2,cy=b[1]+b[3]/2;let best=null,bd=1e9;
+    for(const t_ of T){if(used.has(t_))continue;const d=Math.hypot(t_.cx-cx,t_.cy-cy);if(d<bd&&d<Math.max(b[2],b[3])*.8){bd=d;best=t_}}
+    if(best){const dt=Math.max(.05,(now-best.at)/1000),k=.65;
+      best.vx=best.vx*.5+((cx-best.cx)/dt)*.5;best.vy=best.vy*.5+((cy-best.cy)/dt)*.5;
+      best.cx+=(cx-best.cx)*k;best.cy+=(cy-best.cy)*k;best.w+=(b[2]-best.w)*k;best.h+=(b[3]-best.h)*k;best.at=now;best.n++;used.add(best)}
+    else{const n={cx,cy,w:b[2],h:b[3],vx:0,vy:0,at:now,n:1};T.push(n);used.add(n)}
+  }
+  DET.tr=T.filter(t_=>now-t_.at<600);
 }
 function detBoxes(){
-  if(!DET.bx.length||performance.now()-DET.at>700||!DET.vw)return[];
-  const sc=Math.max(W/DET.vw,H/DET.vh),ox=(W-DET.vw*sc)/2,oy=(H-DET.vh*sc)/2;
-  return DET.bx.map(b=>({x:b[0]*sc+ox,y:b[1]*sc+oy,w:b[2]*sc,h:b[3]*sc}));
+  if(!DET.tr||!DET.tr.length||!DET.vw)return[];
+  const now=performance.now(),sc=Math.max(W/DET.vw,H/DET.vh),ox=(W-DET.vw*sc)/2,oy=(H-DET.vh*sc)/2,o=[];
+  for(const t_ of DET.tr){
+    const dt=Math.min(.35,(now-t_.at)/1000),cx=t_.cx+t_.vx*dt,cy=t_.cy+t_.vy*dt;
+    o.push({x:(cx-t_.w/2)*sc+ox,y:(cy-t_.h/2)*sc+oy,w:t_.w*sc,h:t_.h*sc,id:t_,age:now-t_.at,n:t_.n});
+  }
+  return o;
 }
 function detAim(){
-  for(const b of detBoxes()){const cx=W/2,cy=H/2;if(cx>=b.x&&cx<=b.x+b.w&&cy>=b.y&&cy<=b.y+b.h)return{b,head:cy<b.y+b.h*.2&&Math.abs(cx-(b.x+b.w/2))<b.w*.3}}
+  for(const b of detBoxes()){const cx=W/2,cy=H/2,m=Math.min(b.w,b.h)*.08;if(b.n>=2&&cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m)return{b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35}}
   return null;
 }
 function drawDet(){
@@ -1091,7 +1118,7 @@ function drawDet(){
   detTick(performance.now());
   const a=detAim();g.lineWidth=3*D;
   for(const b of detBoxes()){
-    const hot=a&&a.b.x===b.x&&a.b.y===b.y;g.strokeStyle=hot?'#ff1744':'rgba(255,255,255,.55)';
+    const hot=a&&a.b.id===b.id;if(b.n<2)continue;g.strokeStyle=hot?'#ff1744':'rgba(255,255,255,.55)';
     const c=Math.min(b.w,b.h)*.2;g.beginPath();
     for(const[px,py,dx,dy]of[[b.x,b.y,1,1],[b.x+b.w,b.y,-1,1],[b.x,b.y+b.h,1,-1],[b.x+b.w,b.y+b.h,-1,-1]]){g.moveTo(px+dx*c,py);g.lineTo(px,py);g.lineTo(px,py+dy*c)}
     g.stroke();
