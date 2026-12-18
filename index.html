@@ -631,7 +631,7 @@ function update(dt){
   t+=dt;flash=Math.max(0,flash-dt);recoil=Math.max(0,recoil-dt*8);
   zv+=((aimHeld?1.7:1)-zv)*Math.min(1,dt/(WP.aim+.05));SE=S*zv;
   if(reloadT>0){reloadT-=dt;if(reloadT<=0){ammo=WP.mag;beep(500,.1,'triangle',.05)}}
-  if(cd>0){const c0=Math.ceil(cd);cd-=dt;if(cd<=0){a0=null;yaw=0;goSound()}else if(Math.ceil(cd)<c0)cdSound()}
+  if(cd>0&&MP&&MP.hold){}else if(cd>0){const c0=Math.ceil(cd);cd-=dt;if(cd<=0){a0=null;yaw=0;goSound()}else if(Math.ceil(cd)<c0)cdSound()}
   if(MP){for(const p of MP.players)p.flash=Math.max(0,p.flash-dt);MP.feed=MP.feed.filter(f=>(f.t+=dt)<4);if(!MP.me.alive&&!MP.over){MP.respT-=dt;if(MP.respT<=0)respawn()}}
   if(trigger&&WP.auto)tryFire();
   spawnT-=dt;
@@ -755,7 +755,8 @@ function draw(){
   hud();
 }
 function hud(){
-  if(cd>0){label(String(Math.ceil(cd)),W/2,H*.4,H*.18,'#fff','center');label('Fique de frente para o centro da arena',W/2,H*.58,H*.04,'#ffb300','center')}
+  if(cd>0&&MP&&MP.hold){label('AGUARDANDO OS JOGADORES...',W/2,H*.42,H*.07,'#fff','center');label('Câmera e detector carregando',W/2,H*.55,H*.04,'#ffb300','center')}
+  else if(cd>0){label(String(Math.ceil(cd)),W/2,H*.4,H*.18,'#fff','center');label('Fique de frente para o centro da arena',W/2,H*.58,H*.04,'#ffb300','center')}
   if(MP&&!MP.me.alive&&!MP.over){label('ELIMINADO',W/2,H*.38,H*.1,'#ff4d4d','center');label('Renasce em '+Math.ceil(MP.respT)+' s',W/2,H*.5,H*.045,'#fff','center')}
   if(MP){let fy=H*.13;for(const f of MP.feed.slice(-3)){label(f.s,W/2,fy,H*.03,'#fff','center',700);fy+=H*.04}}
   if(!ls.get('lwTut',0)&&mode==='solo'&&cd<=0){if(t<9)label('Gire o celular para mirar · ATIRAR dispara · MIRAR dá zoom · cabeça = dano dobro',W/2,H*.16,H*.032,'#ffe082','center',700);else ls.set('lwTut',1)}
@@ -856,6 +857,7 @@ function hostRecv(c,m){
     if(m.t==='ready')me.ready=!!m.v;else if(lob.mode==='team')me.team=m.v?1:0;
     sendLobby();return;
   }
+  if(m.t==='rdy'&&MP){hostRdy(c.peer);return}
   if(!MP||!MSGS[m.t])return;
   /* antitrapaça: o anfitrião confere remetente, equipe, dano e cadência antes de repassar */
   if(m.t==='fire'||m.t==='spawn'){if(m.id!==c.peer)return;const p=P_(m.id);if(!p)return;if(m.t==='spawn'&&(p.alive||performance.now()-(p.deadAt||0)<2500))return}
@@ -886,8 +888,8 @@ function dropPeer(c){
 }
 setInterval(()=>{
   const now=performance.now();
-  if(isHost){for(const c of conns.slice())if(now-(seen.get(c.peer)||now)>8000){try{c.close()}catch(e){}dropPeer(c)}if(lob&&!MP&&conns.length&&++hbN%3===0)sendLobby()}
-  else if(hostConn&&hostConn.open){tx(hostConn,{t:'ping',c:now,rtt:myPing});if(lastPong&&now-lastPong>8000)leaveRoom('Conexão perdida com o anfitrião — partida encerrada.')}
+  if(isHost){for(const c of conns.slice())if(now-(seen.get(c.peer)||now)>25000){try{c.close()}catch(e){}dropPeer(c)}if(lob&&!MP&&conns.length&&++hbN%3===0)sendLobby()}
+  else if(hostConn&&hostConn.open){tx(hostConn,{t:'ping',c:now,rtt:myPing});if(lastPong&&now-lastPong>25000)leaveRoom('Conexão perdida com o anfitrião — partida encerrada.')}
 },1000);
 function renderLobby(){
   if(!lob)return;const team=lob.mode==='team';
@@ -957,8 +959,15 @@ function startMatch(m){
     const q=P(p),dx=q[0]-pm[0],dy=q[1]-pm[1];
     p.d=Math.max(1,Math.hypot(dx,dy));p.y=norm(Math.atan2(dx,dy)*180/Math.PI-fm);p.p=-Math.atan(.5/p.d)*180/Math.PI;
   }
-  $('over').classList.add('hide');startGame();
+  $('over').classList.add('hide');MP.hold=true;MP.rdy=new Set();
+  startGame().then(()=>new Promise(ok=>{const t0=performance.now(),w=()=>{if(!cam||DET.ready||performance.now()-t0>22000)ok();else setTimeout(w,300)};w()})).then(()=>{if(!MP)return;if(isHost)hostRdy(myId);else tx(hostConn,{t:'rdy'})});
+  if(isHost)setTimeout(()=>{if(MP&&MP.hold)hostGo()},28000);
 }
+function hostRdy(id){
+  if(!MP||!MP.hold)return;MP.rdy.add(id);
+  if(MP.players.every(p=>p.gone||MP.rdy.has(p.id)))hostGo();
+}
+function hostGo(){if(!MP||!MP.hold)return;const e={t:'go'};send(e);onGame(e)}
 function soldierGeom(p){const {x,y}=proj(p);return{x,y,R:2*Math.atan(.9/p.d)*180/Math.PI*SE/3}}
 function soldierHit(p){
   const {x,y,R}=soldierGeom(p),tol=WP.tol||1,u=(W/2-x)/R/tol,v=(H/2-y)/R/tol;
@@ -993,7 +1002,8 @@ function die(by){
 function respawn(){MP.me.hp=100;MP.me.alive=true;hp=100;ammo=WP.mag;reloadT=0;emit({t:'spawn',id:myId})}
 function onGame(m){
   if(!MP)return;
-  if(m.t==='fire'){const p=P_(m.id);if(p&&p!==MP.me){p.flash=.08;gunSound(wp(p.wp).t,Math.max(.12,.9-p.d/16),p.wp)}}
+  if(m.t==='go'){MP.hold=false;cd=4;a0=null}
+  else if(m.t==='fire'){const p=P_(m.id);if(p&&p!==MP.me){p.flash=.08;gunSound(wp(p.wp).t,Math.max(.12,.9-p.d/16),p.wp)}}
   else if(m.t==='dmg'){
     const v=P_(m.to);if(!v||!v.alive)return;v.hp-=m.d;
     if(v===MP.me){hp=v.hp;flash=.35;const s=P_(m.from);if(s)dirs.push({y:s.y,t:0});navigator.vibrate&&navigator.vibrate(80);hurtSound();if(hp<=0)die(m.from)}
