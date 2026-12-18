@@ -347,7 +347,7 @@ function startMenu(){
 function addHands(Q,L,sy,pistol){
   // luvas táticas arredondadas: palma, dedos que envolvem a empunhadura, polegar, punho e antebraço com manga
   const HM=(c,r)=>new THREE.MeshStandardMaterial({color:c,metalness:.05,roughness:r||.85}),
-    gl=HM('#15171c'),fg=HM('#1b1e25'),pd=HM('#2c313b',.7),sv=HM('#1f2a22'),cf=HM('#5d6676',.6);
+    gl=HM('#6e4528',.9),fg=HM('#7d4f2d',.9),pd=HM('#5a3720',.9),sv=HM('#1e281c'),cf=HM('#8a8576',.8);
   const ell=(G,x,y,z,sx,sy2,sz,m)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),m);o.scale.set(sx,sy2,sz);o.position.set(x,y,z);G.add(o);return o};
   const seg=(G,x1,y1,z1,x2,y2,z2,r,m)=>{ // cápsula entre dois pontos
     const A=new THREE.Vector3(x1,y1,z1),B=new THREE.Vector3(x2,y2,z2),d=B.clone().sub(A),len=d.length();
@@ -370,14 +370,14 @@ function addHands(Q,L,sy,pistol){
   seg(R,gx-.05,gy+.34,-.1,gx+.2,gy+.5,-.36,.12,fg);seg(R,gx+.2,gy+.5,-.36,gx+.62,gy+.56,-.36,.1,fg);       // polegar na lateral
   seg(R,gx+.3,gy+.34,-.12,gx+.62,gy+.34,-.2,.08,fg);       // indicador no guarda-mato
   arm(R,gx-.22,gy-.3,.1,-.6,-1.3,.55,.3);                // antebraço
-  Q.add(R);
+  R.scale.setScalar(1.5);R.position.set(gx*-.5,gy*-.5,0);Q.add(R);
   if(!pistol){ // mão de apoio (esquerda): por baixo do guarda-mão
     const F=new THREE.Group(),hx=L*.16,hy=-sy*.34;
     ell(F,hx,hy-.02,-.02,.32,.2,.3,gl);
     for(let i=0;i<4;i++){const z=-.2+i*.13;seg(F,hx-.12,hy+.04,z,hx+.1,hy+.2,z,.06,fg);seg(F,hx+.1,hy+.2,z,hx+.28,hy+.16,z,.055,fg)}
     seg(F,hx-.1,hy+.12,.2,hx+.16,hy+.24,.16,.07,fg);
     arm(F,hx-.35,hy-.12,-.05,-.9,-1.2,-.7,.25);
-    Q.add(F);
+    F.scale.setScalar(1.5);F.position.set(hx*-.5,hy*-.5,0);Q.add(F);
   }
 }
 const THUMB={};
