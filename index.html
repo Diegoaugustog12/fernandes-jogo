@@ -1108,7 +1108,7 @@ function drawSoldier(p,x,y,R,col){
 }
 /* ---------- detecção de pessoas pela câmera (multiplayer): o tiro acerta quem aparece na tela ---------- */
 const BAL={T:0,lat:new Map()};
-const balExtra=()=>{const d=BAL.T-(DET.lat||0);return BAL.T&&DET.lat&&d>40?Math.min(700,Math.round(d)):0};
+const balExtra=()=>{const d=BAL.T-(DET.lat||0);return BAL.T&&DET.lat&&d>40?Math.min(250,Math.round(d)):0};
 const balTol=()=>{const r=BAL.T&&DET.lat?(DET.lat-BAL.T)/BAL.T:0;return r>.15?1+Math.min(.7,r):1};
 const DET={cont:/[?&]det=cont/.test(location.search),m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
 const DETON=()=>!!(MP&&cam);
@@ -1181,20 +1181,35 @@ async function detBench(){
     v.sort((a,b)=>a-b);DET.lat=Math.round(v[1]);DET.dur=DET.lat}catch(e){}
 }
 function detMap(b){const sc=Math.max(W/DET.vw,H/DET.vh),ox=(W-DET.vw*sc)/2,oy=(H-DET.vh*sc)/2;return{x:b[0]*sc+ox,y:b[1]*sc+oy,w:b[2]*sc,h:b[3]*sc}}
+function detApply(head){
+  setTimeout(()=>{
+    if(!MP||!MP.me.alive||MP.over)return;
+    const en_=MP.players.filter(p=>p!==MP.me&&p.alive&&!p.gone&&!(MP.mode==='team'&&p.team===MP.me.team));
+    if(en_.length){const tg=en_[Math.random()*en_.length|0],d=Math.round(WP.dmg*(head?2:1));hm=t;hitSound(head);txts.push({y:yaw,p:pitch+4,t:0,s:'-'+d+(head?'!':'')});emit({t:'dmg',from:myId,to:tg.id,d,head})}
+  },balExtra());
+}
+// trava no alvo: depois de achar a pessoa, os próximos tiros contam sem esperar nova análise (celular fraco não perde tiros)
+function lockHit(){
+  const L=DET.lock;if(!L||performance.now()>L.until)return null;
+  const dy=norm(L.Y-yaw),dp=L.P-pitch,m=Math.min(L.hw,L.hh)*.12*balTol();
+  if(Math.abs(dy)<=L.hw+m&&Math.abs(dp)<=L.hh+m)return{head:dp>L.hh*.56&&Math.abs(dy)<L.hw*.35};
+  return null;
+}
 function detShot(){
-  // sem inferência contínua: só analisa a imagem quando você atira (leve para celulares fracos)
-  if(!DET.m||DET.busy||(!window.__detSrc&&vid.readyState<2))return;
-  const src=window.__detSrc||vid,t0=performance.now(),sw_=src.videoWidth||src.width,sh_=src.videoHeight||src.height,q_=Math.round(Math.min(sw_,sh_)*.9);DET.busy=1;
+  if(!DET.m||(!window.__detSrc&&vid.readyState<2))return;
+  const lk=lockHit();if(lk&&MP&&MP.me.alive&&!MP.over)detApply(lk.head);
+  if(DET.busy){if(!lk)DET.pend=(DET.pend||0)+1;return}
+  const src=window.__detSrc||vid,t0=performance.now(),sw_=src.videoWidth||src.width,sh_=src.videoHeight||src.height,q_=Math.round(Math.min(sw_,sh_)*.9),y0=yaw,p0=pitch,cred=!!lk;DET.busy=1;
   DET.m.detect(src,{x:Math.round((sw_-q_)/2),y:Math.round((sh_-q_)/2),w:q_,h:q_}).then(r=>{
     DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;DET.dur=performance.now()-t0;DET.lat=DET.lat?DET.lat*.7+DET.dur*.3:DET.dur;
     const bx=r.filter(o=>o.class==='person').map(o=>detMap(o.bbox)),cx=W/2,cy=H/2;let hit=null;
     for(const b of bx){const m=Math.min(b.w,b.h)*.12*balTol();if(cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m){hit={b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35};break}}
     DET.shotBx=bx;DET.shotAt=performance.now();DET.shotHit=!!hit;
-    if(hit&&MP&&MP.me.alive&&!MP.over)setTimeout(()=>{
-      if(!MP||!MP.me.alive||MP.over)return;
-      const en_=MP.players.filter(p=>p!==MP.me&&p.alive&&!p.gone&&!(MP.mode==='team'&&p.team===MP.me.team));
-      if(en_.length){const tg=en_[Math.random()*en_.length|0],d=Math.round(WP.dmg*(hit.head?2:1));hm=t;hitSound(hit.head);txts.push({y:yaw,p:pitch+4,t:0,s:'-'+d+(hit.head?'!':'')});emit({t:'dmg',from:myId,to:tg.id,d,head:hit.head})}
-    },balExtra());
+    const n=(cred?0:1)+(DET.pend||0);DET.pend=0;
+    if(hit){
+      const b=hit.b;DET.lock={Y:y0+(b.x+b.w/2-cx)/SE,P:p0-(b.y+b.h/2-cy)/SE,hw:b.w/2/SE,hh:b.h/2/SE,until:performance.now()+1500};
+      if(MP&&MP.me.alive&&!MP.over)for(let i=0;i<n;i++)setTimeout(()=>detApply(hit.head),i*70);
+    }else DET.lock=null;
   }).catch(()=>{}).then(()=>{DET.busy=0});
 }
 function detAim(){
