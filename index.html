@@ -1082,10 +1082,10 @@ function loadDet(){
   mpDet().catch(()=>cocoDet()).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
 }
 function detTick(now){
-  if(!DET.m||DET.busy||now-DET.ts<(qi>=2?300:140))return;
+  if(!DET.m||DET.busy||now-DET.ts<Math.max(qi>=2?300:140,(DET.dur||0)*3))return;
   const src=window.__detSrc||vid;if(!window.__detSrc&&vid.readyState<2)return;
-  DET.busy=1;DET.ts=now;
-  DET.m.detect(src).then(r=>{DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;detTrack(r.filter(o=>o.class==='person').map(o=>o.bbox),performance.now())}).catch(()=>{}).then(()=>{DET.busy=0});
+  DET.busy=1;DET.ts=now;const t0=performance.now();
+  DET.m.detect(src).then(r=>{DET.dur=(DET.dur||t0*0+0)*.7+(performance.now()-t0)*.3;DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;detTrack(r.filter(o=>o.class==='person').map(o=>o.bbox),performance.now())}).catch(()=>{}).then(()=>{DET.busy=0});
 }
 /* rastreia as pessoas entre detecções: suaviza o tremor e prevê o movimento */
 function detTrack(bs,now){
