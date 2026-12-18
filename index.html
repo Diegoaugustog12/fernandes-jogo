@@ -851,7 +851,7 @@ function hostRecv(c,m){
   try{
   if(!m||typeof m!=='object'||typeof m.t!=='string'||!lob)return;
   seen.set(c.peer,performance.now());
-  if(m.t==='ping'){tx(c,{t:'pong',c:m.c});const p=lob.players.find(p=>p.id===c.peer);if(p&&Number.isFinite(m.rtt))p.ping=Math.max(0,Math.min(9999,m.rtt|0));return}
+  if(m.t==='ping'){tx(c,{t:'pong',c:m.c});if(Number.isFinite(m.lat)&&m.lat>0)BAL.lat.set(c.peer,Math.min(3000,m.lat));const p=lob.players.find(p=>p.id===c.peer);if(p&&Number.isFinite(m.rtt))p.ping=Math.max(0,Math.min(9999,m.rtt|0));return}
   if(m.t==='hello'){
     if(lob.players.some(p=>p.id===c.peer))return;
     if(MP||lob.players.length>=MAXP(lob.mode)){tx(c,{t:'full',r:MP?'live':'full'});setTimeout(()=>{conns=conns.filter(x=>x!==c);try{c.close()}catch(e){}},600);return}
@@ -882,6 +882,7 @@ function hostRecv(c,m){
 function guestRecv(m){
   try{
   if(!m||typeof m!=='object'||typeof m.t!=='string')return;
+  if(m.t==='bal'){if(Number.isFinite(m.T))BAL.T=m.T;return}
   if(m.t==='pong'){const r=performance.now()-m.c;myPing=myPing==null?Math.round(r):Math.round(myPing*.7+r*.3);lastPong=performance.now();return}
   if(m.t==='lobby'){clearTimeout(joinTo);if(!m.lob||!Array.isArray(m.lob.players))return;lob=m.lob;if(MP&&(MP.over||m.back))toLobby();else if(!MP){if(cur!=='lobby')show('lobby');renderLobby()}}
   else if(m.t==='full')leaveRoom(m.r==='live'?'Partida em andamento — aguarde ela terminar.':'Sala cheia.');
@@ -896,8 +897,8 @@ function dropPeer(c){
 }
 setInterval(()=>{
   const now=performance.now();
-  if(isHost){for(const c of conns.slice())if(now-(seen.get(c.peer)||now)>25000){try{c.close()}catch(e){}dropPeer(c)}if(lob&&!MP&&conns.length&&++hbN%3===0)sendLobby()}
-  else if(hostConn&&hostConn.open){tx(hostConn,{t:'ping',c:now,rtt:myPing});if(lastPong&&now-lastPong>25000)leaveRoom('Conexão perdida com o anfitrião — partida encerrada.')}
+  if(isHost){for(const c of conns.slice())if(now-(seen.get(c.peer)||now)>25000){try{c.close()}catch(e){}dropPeer(c)}if(lob&&!MP&&conns.length&&++hbN%3===0)sendLobby();if(lob&&conns.length&&hbN%2===0){const v=[];if(DET.lat)v.push(DET.lat);for(const p of lob.players)if(p.id!=='host'&&BAL.lat.has(p.id))v.push(BAL.lat.get(p.id));BAL.T=v.length>1?Math.round(v.reduce((a,b)=>a+b,0)/v.length):0;send({t:'bal',T:BAL.T})}}
+  else if(hostConn&&hostConn.open){tx(hostConn,{t:'ping',c:now,rtt:myPing,lat:Math.round(DET.lat||0)});if(lastPong&&now-lastPong>25000)leaveRoom('Conexão perdida com o anfitrião — partida encerrada.')}
 },1000);
 function renderLobby(){
   loadDet();lobQR();
@@ -1101,6 +1102,9 @@ function drawSoldier(p,x,y,R,col){
   g.fillStyle=p.hp>35?'#76ff03':'#ff1744';rr(bx0,ty,bw*Math.max(0,p.hp)/100,fs*.5,3*D);g.fill();
 }
 /* ---------- detecção de pessoas pela câmera (multiplayer): o tiro acerta quem aparece na tela ---------- */
+const BAL={T:0,lat:new Map()};
+const balExtra=()=>{const d=BAL.T-(DET.lat||0);return BAL.T&&DET.lat&&d>40?Math.min(700,Math.round(d)):0};
+const balTol=()=>{const r=BAL.T&&DET.lat?(DET.lat-BAL.T)/BAL.T:0;return r>.15?1+Math.min(.7,r):1};
 const DET={cont:/[?&]det=cont/.test(location.search),m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
 const DETON=()=>!!(MP&&cam);
 async function mpDet(){
@@ -1134,7 +1138,7 @@ function cocoDet(){
 }
 function loadDet(){
   if(DET.ld)return;DET.ld=1;
-  workerDet().then(m=>{DET.kind='worker';return m}).catch(()=>mpDet().then(m=>{DET.kind='principal';return m})).catch(()=>cocoDet().then(m=>{DET.kind='coco';return m})).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
+  workerDet().then(m=>{DET.kind='worker';return m}).catch(()=>mpDet().then(m=>{DET.kind='principal';return m})).catch(()=>cocoDet().then(m=>{DET.kind='coco';return m})).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.');detBench()}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
 }
 function detTick(now){
   if(!DET.cont)return;
@@ -1165,20 +1169,27 @@ function detBoxes(){
   }
   return o;
 }
+async function detBench(){
+  // mede a velocidade deste aparelho para equilibrar o jogo entre celulares diferentes
+  try{const c=document.createElement('canvas');c.width=1280;c.height=720;const X=c.getContext('2d');for(let i=0;i<40;i++){X.fillStyle='hsl('+(i*9)+',40%,'+(20+i%5*12)+'%)';X.fillRect(i*32,(i*53)%720,160,200)}
+    const cr={x:280,y:0,w:720,h:720},v=[];for(let i=0;i<4;i++){const t0=performance.now();await DET.m.detect(c,cr);if(i)v.push(performance.now()-t0)}
+    v.sort((a,b)=>a-b);DET.lat=Math.round(v[1]);DET.dur=DET.lat}catch(e){}
+}
 function detMap(b){const sc=Math.max(W/DET.vw,H/DET.vh),ox=(W-DET.vw*sc)/2,oy=(H-DET.vh*sc)/2;return{x:b[0]*sc+ox,y:b[1]*sc+oy,w:b[2]*sc,h:b[3]*sc}}
 function detShot(){
   // sem inferência contínua: só analisa a imagem quando você atira (leve para celulares fracos)
   if(!DET.m||DET.busy||(!window.__detSrc&&vid.readyState<2))return;
   const src=window.__detSrc||vid,t0=performance.now(),sw_=src.videoWidth||src.width,sh_=src.videoHeight||src.height,q_=Math.round(Math.min(sw_,sh_)*.9);DET.busy=1;
   DET.m.detect(src,{x:Math.round((sw_-q_)/2),y:Math.round((sh_-q_)/2),w:q_,h:q_}).then(r=>{
-    DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;DET.dur=performance.now()-t0;
+    DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;DET.dur=performance.now()-t0;DET.lat=DET.lat?DET.lat*.7+DET.dur*.3:DET.dur;
     const bx=r.filter(o=>o.class==='person').map(o=>detMap(o.bbox)),cx=W/2,cy=H/2;let hit=null;
-    for(const b of bx){const m=Math.min(b.w,b.h)*.12;if(cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m){hit={b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35};break}}
+    for(const b of bx){const m=Math.min(b.w,b.h)*.12*balTol();if(cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m){hit={b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35};break}}
     DET.shotBx=bx;DET.shotAt=performance.now();DET.shotHit=!!hit;
-    if(hit&&MP&&MP.me.alive&&!MP.over){
+    if(hit&&MP&&MP.me.alive&&!MP.over)setTimeout(()=>{
+      if(!MP||!MP.me.alive||MP.over)return;
       const en_=MP.players.filter(p=>p!==MP.me&&p.alive&&!p.gone&&!(MP.mode==='team'&&p.team===MP.me.team));
       if(en_.length){const tg=en_[Math.random()*en_.length|0],d=Math.round(WP.dmg*(hit.head?2:1));hm=t;hitSound(hit.head);txts.push({y:yaw,p:pitch+4,t:0,s:'-'+d+(hit.head?'!':'')});emit({t:'dmg',from:myId,to:tg.id,d,head:hit.head})}
-    }
+    },balExtra());
   }).catch(()=>{}).then(()=>{DET.busy=0});
 }
 function detAim(){
@@ -1232,6 +1243,7 @@ function dbgShow(now){
    'qualidade '+qi+' · tela '+W+'x'+H+' · DPR '+(devicePixelRatio||1),
    'camera '+(cam?(vid.videoWidth+'x'+vid.videoHeight+' @'+(st.frameRate?Math.round(st.frameRate):'?')):'nao')+' · modo '+mode,
    'detector '+(DET.kind||(DET.ready?'?':'carregando'))+(DET.dur?' '+Math.round(DET.dur)+' ms':'')+' · cont '+(DET.cont?1:0),
+   'equilibrio: seu '+Math.round(DET.lat||0)+' ms · media '+BAL.T+' ms · atraso extra '+balExtra()+' ms · folga x'+balTol().toFixed(2),
    'contagem real '+(DBG.cdMs?(DBG.cdMs/1000).toFixed(1)+' s':'...'),
    'CPU '+(navigator.hardwareConcurrency||'?')+' · RAM '+(navigator.deviceMemory||'?')+' GB'+(m?' · heap '+Math.round(m.usedJSHeapSize/1048576)+' MB':'')].join('\n');
   DBG.u=DBG.d=DBG.r=DBG.n=DBG.mx=0;DBG.lt=0;DBG.ltm=0;
