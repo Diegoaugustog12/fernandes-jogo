@@ -430,7 +430,7 @@ function render3game(){
   const k_=recoil.toFixed(3)+'|'+zv.toFixed(3)+'|'+gun3.id+'|'+innerWidth+'x'+innerHeight+'|'+qi;
   if(R3.k!==k_||t-shotT<.1){R3.r.render(R3.sc,R3.cm);R3.k=k_}
   let mz=$('mz');if(!mz){mz=document.createElement('div');mz.id='mz';mz.style.cssText='position:fixed;left:0;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;pointer-events:none;z-index:5;display:none;background:radial-gradient(circle,rgba(255,250,210,.95) 0,rgba(255,200,90,.65) 22%,rgba(255,140,30,.25) 50%,rgba(255,120,20,0) 72%);filter:blur(5px);mix-blend-mode:screen';document.body.appendChild(mz)}
-  if(t-shotT<.06){const v=new THREE.Vector3();gun3.userData.flash.getWorldPosition(v);v.project(R3.cm);const k=1-(t-shotT)/.06;mz.style.display='block';mz.style.transform='translate('+((v.x*.5+.5)*innerWidth)+'px,'+((-v.y*.5+.5)*innerHeight)+'px) scale('+(.5+.7*k)+')';mz.style.opacity=k}else mz.style.display='none';
+  {const el=performance.now()-mzT;if(el<95||!mzSeen){mzSeen=1;const v=new THREE.Vector3();gun3.userData.flash.getWorldPosition(v);v.project(R3.cm);const k=Math.max(.15,1-el/95);mz.style.display='block';mz.style.transform='translate('+((v.x*.5+.5)*innerWidth)+'px,'+((-v.y*.5+.5)*innerHeight)+'px) rotate('+mzR+'deg) scale('+((.5+.8*k)*mzS)+')';mz.style.opacity=Math.min(1,k*1.3)}else mz.style.display='none'}
 }
 
 /* ---------- jogo ---------- */
@@ -524,7 +524,7 @@ addEventListener('pointerdown',e=>{actx();if(e.target.closest&&e.target.closest(
 addEventListener('touchend',()=>actx(),true);
 {const b=document.createElement('button');b.id='muteBtn';b.textContent=muted?'🔇':'🔊';b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:16px;opacity:.6;padding:0';b.onclick=e=>{e.stopPropagation();setMute(!muted)};document.body.appendChild(b);const b2=$('mute2');b2.textContent=muted?'🔇':'🔊';b2.onclick=e=>{e.stopPropagation();setMute(!muted)}}
 
-let en,fx,txts,bolts,dirs,score,hp,kills,t,spawnT,shotT,flash,hm,ammo,reloadT,recoil,zv,aimHeld,trigger,nid,last,cd=0;
+let mzT=-9e9,mzS=1,mzR=0,mzSeen=1,en,fx,txts,bolts,dirs,score,hp,kills,t,spawnT,shotT,flash,hm,ammo,reloadT,recoil,zv,aimHeld,trigger,nid,last,cd=0;
 const ptr=new Map();
 let HS=false,cb=0,lk=-9,wv=1;
 function reset(){cb=0;lk=-9;wv=1;en=[];fx=[];txts=[];bolts=[];dirs=[];score=0;hp=100;kills=0;t=0;spawnT=.5;shotT=-9;flash=0;hm=-9;ammo=WP.mag;reloadT=0;recoil=0;zv=1;aimHeld=false;trigger=false;nid=1;a0=null;ptr.clear();cd=mode==='solo'?0:4;cov=[];EN.rl=0;if(!cam)envReset();if(mode==='solo')for(let i=0;i<5;i++)addCover()}
@@ -542,7 +542,7 @@ function tryFire(){
   if(!playing||paused||reloadT>0||cd>0||t-shotT<60/WP.rpm)return;
   if(MP&&!MP.me.alive)return;
   if(ammo<=0){clickSound();reload();return}
-  shotT=t;ammo--;recoil=1;gunSound(WP.t,1,WP.id);navigator.vibrate&&navigator.vibrate(12);
+  shotT=t;mzT=performance.now();mzS=.9+Math.random()*.5;mzR=Math.random()*360;mzSeen=0;ammo--;recoil=1;gunSound(WP.t,1,WP.id);navigator.vibrate&&navigator.vibrate(12);
   if(mode!=='solo'){mpFire()}else{
   let bt=null,bd=1e9;
   for(const e of en){const d=hitTest(e);if(d!==null&&d<bd){bd=d;bt=e}}
