@@ -755,7 +755,7 @@ function draw(){
   hud();
 }
 function hud(){
-  if(cd>0&&MP&&MP.hold){label('AGUARDANDO OS JOGADORES...',W/2,H*.42,H*.07,'#fff','center');label('Câmera e detector carregando',W/2,H*.55,H*.04,'#ffb300','center')}
+  if(cd>0&&MP&&MP.hold){label('AGUARDANDO OS JOGADORES...',W/2,H*.42,H*.07,'#fff','center');label('Preparando a câmera',W/2,H*.55,H*.04,'#ffb300','center')}
   else if(cd>0){label(String(Math.ceil(cd)),W/2,H*.4,H*.18,'#fff','center');label('Fique de frente para o centro da arena',W/2,H*.58,H*.04,'#ffb300','center')}
   if(MP&&!MP.me.alive&&!MP.over){label('ELIMINADO',W/2,H*.38,H*.1,'#ff4d4d','center');label('Renasce em '+Math.ceil(MP.respT)+' s',W/2,H*.5,H*.045,'#fff','center')}
   if(MP){let fy=H*.13;for(const f of MP.feed.slice(-3)){label(f.s,W/2,fy,H*.03,'#fff','center',700);fy+=H*.04}}
@@ -892,6 +892,7 @@ setInterval(()=>{
   else if(hostConn&&hostConn.open){tx(hostConn,{t:'ping',c:now,rtt:myPing});if(lastPong&&now-lastPong>25000)leaveRoom('Conexão perdida com o anfitrião — partida encerrada.')}
 },1000);
 function renderLobby(){
+  loadDet();
   if(!lob)return;const team=lob.mode==='team';
   $('lTitle').textContent=(team?'EQUIPES':'TODOS CONTRA TODOS')+' · SALA '+roomCode;
   const card=(p,i)=>`<div class="pl${p.id===myId?' me':''}" style="border-color:${team?TEAMC[p.team]:FFAC[i%6]}"><b>${i+1}</b><span>${esc(p.name)}</span><small>${wp(p.wp).n}${p.id==='host'?'':p.id===myId?(myPing!=null?' · '+myPing+' ms':''):(p.ping!=null?' · '+p.ping+' ms':'')}</small><em>${p.ready?'PRONTO':'AGUARDANDO'}</em></div>`;
@@ -960,7 +961,7 @@ function startMatch(m){
     p.d=Math.max(1,Math.hypot(dx,dy));p.y=norm(Math.atan2(dx,dy)*180/Math.PI-fm);p.p=-Math.atan(.5/p.d)*180/Math.PI;
   }
   $('over').classList.add('hide');MP.hold=true;MP.rdy=new Set();
-  startGame().then(()=>new Promise(ok=>{const t0=performance.now(),w=()=>{if(!cam||DET.ready||performance.now()-t0>22000)ok();else setTimeout(w,300)};w()})).then(()=>{if(!MP)return;if(isHost)hostRdy(myId);else tx(hostConn,{t:'rdy'})});
+  startGame().then(()=>Promise.resolve()).then(()=>{if(!MP)return;if(isHost)hostRdy(myId);else tx(hostConn,{t:'rdy'})});
   if(isHost)setTimeout(()=>{if(MP&&MP.hold)hostGo()},28000);
 }
 function hostRdy(id){
@@ -1064,12 +1065,11 @@ function drawSoldier(p,x,y,R,col){
 }
 /* ---------- detecção de pessoas pela câmera (multiplayer): o tiro acerta quem aparece na tela ---------- */
 const DET={m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
-const DETON=()=>!!(MP&&cam&&DET.ready);
+const DETON=()=>!!(MP&&cam);
 function loadDet(){
-  if(DET.ld||!cam)return;DET.ld=1;
+  if(DET.ld)return;DET.ld=1;
   const L=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
-  warn('Carregando detector de pessoas...');
-  L('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js').then(()=>L('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')).then(()=>cocoSsd.load({base:'lite_mobilenet_v2'})).then(m=>{DET.m=m;DET.ready=1;warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
+  L('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js').then(()=>L('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')).then(()=>cocoSsd.load({base:'lite_mobilenet_v2'})).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
 }
 function detTick(now){
   if(!DET.m||DET.busy||now-DET.ts<(qi>=2?380:230))return;
@@ -1087,6 +1087,7 @@ function detAim(){
   return null;
 }
 function drawDet(){
+  if(!DET.ready){label('Carregando detector de pessoas...',W/2,H*.12,H*.035,'#ffb300','center');return}
   detTick(performance.now());
   const a=detAim();g.lineWidth=3*D;
   for(const b of detBoxes()){
