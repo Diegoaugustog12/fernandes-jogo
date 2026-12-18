@@ -979,6 +979,7 @@ function soldierHit(p){
 function mpFire(){
   emit({t:'fire',id:myId});
   if(DETON()){
+    if(!DET.cont){detShot();return}
     const a=detAim();if(!a)return;
     const en_=MP.players.filter(p=>p!==MP.me&&p.alive&&!p.gone&&!(MP.mode==='team'&&p.team===MP.me.team));if(!en_.length)return;
     const tg=en_[Math.random()*en_.length|0],d=Math.round(WP.dmg*(a.head?2:1));hm=t;hitSound(a.head);
@@ -1064,7 +1065,7 @@ function drawSoldier(p,x,y,R,col){
   g.fillStyle=p.hp>35?'#76ff03':'#ff1744';rr(bx0,ty,bw*Math.max(0,p.hp)/100,fs*.5,3*D);g.fill();
 }
 /* ---------- detecção de pessoas pela câmera (multiplayer): o tiro acerta quem aparece na tela ---------- */
-const DET={m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
+const DET={cont:/[?&]det=cont/.test(location.search),m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
 const DETON=()=>!!(MP&&cam);
 async function mpDet(){
   // MediaPipe (EfficientDet-Lite0): mais rápido e preciso que o coco-ssd no celular
@@ -1097,9 +1098,10 @@ function cocoDet(){
 }
 function loadDet(){
   if(DET.ld)return;DET.ld=1;
-  workerDet().catch(()=>mpDet()).catch(()=>cocoDet()).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
+  workerDet().then(m=>{DET.kind='worker';return m}).catch(()=>mpDet().then(m=>{DET.kind='principal';return m})).catch(()=>cocoDet().then(m=>{DET.kind='coco';return m})).then(m=>{DET.m=m;DET.ready=1;if(playing)warn('Detector ativo: mire em quem aparecer na câmera e atire.')}).catch(()=>{DET.ld=0;warn('Detector de pessoas indisponível (sem internet?).')});
 }
 function detTick(now){
+  if(!DET.cont)return;
   if(!DET.m||DET.busy||now-DET.ts<Math.max(qi>=2?450:200,(DET.dur||0)*4))return;
   const src=window.__detSrc||vid;if(!window.__detSrc&&vid.readyState<2)return;
   DET.busy=1;DET.ts=now;const t0=performance.now();
@@ -1127,6 +1129,22 @@ function detBoxes(){
   }
   return o;
 }
+function detMap(b){const sc=Math.max(W/DET.vw,H/DET.vh),ox=(W-DET.vw*sc)/2,oy=(H-DET.vh*sc)/2;return{x:b[0]*sc+ox,y:b[1]*sc+oy,w:b[2]*sc,h:b[3]*sc}}
+function detShot(){
+  // sem inferência contínua: só analisa a imagem quando você atira (leve para celulares fracos)
+  if(!DET.m||DET.busy||(!window.__detSrc&&vid.readyState<2))return;
+  const src=window.__detSrc||vid,t0=performance.now();DET.busy=1;
+  DET.m.detect(src).then(r=>{
+    DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;DET.dur=performance.now()-t0;
+    const bx=r.filter(o=>o.class==='person').map(o=>detMap(o.bbox)),cx=W/2,cy=H/2;let hit=null;
+    for(const b of bx){const m=Math.min(b.w,b.h)*.08;if(cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m){hit={b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35};break}}
+    DET.shotBx=bx;DET.shotAt=performance.now();DET.shotHit=!!hit;
+    if(hit&&MP&&MP.me.alive&&!MP.over){
+      const en_=MP.players.filter(p=>p!==MP.me&&p.alive&&!p.gone&&!(MP.mode==='team'&&p.team===MP.me.team));
+      if(en_.length){const tg=en_[Math.random()*en_.length|0],d=Math.round(WP.dmg*(hit.head?2:1));hm=t;hitSound(hit.head);emit({t:'dmg',from:myId,to:tg.id,d,head:hit.head})}
+    }
+  }).catch(()=>{}).then(()=>{DET.busy=0});
+}
 function detAim(){
   for(const b of detBoxes()){const cx=W/2,cy=H/2,m=Math.min(b.w,b.h)*.08;if(b.n>=2&&cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m)return{b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35}}
   return null;
@@ -1134,6 +1152,12 @@ function detAim(){
 function drawDet(){
   if(!DET.ready){label('Carregando detector de pessoas...',W/2,H*.12,H*.035,'#ffb300','center');return}
   detTick(performance.now());
+  label('DETECTOR: '+(DET.kind||'?')+(DET.dur?' · '+Math.round(DET.dur)+' ms':''),W/2,H*.97,H*.022,'rgba(255,255,255,.35)','center');
+  if(!DET.cont){
+    const age=performance.now()-(DET.shotAt||0);
+    if(age<700&&DET.shotBx){g.globalAlpha=1-age/700;g.lineWidth=3*D;g.strokeStyle=DET.shotHit?'#ff1744':'rgba(255,255,255,.7)';for(const b of DET.shotBx){const c=Math.min(b.w,b.h)*.2;g.beginPath();for(const[px,py,dx,dy]of[[b.x,b.y,1,1],[b.x+b.w,b.y,-1,1],[b.x,b.y+b.h,1,-1],[b.x+b.w,b.y+b.h,-1,-1]]){g.moveTo(px+dx*c,py);g.lineTo(px,py);g.lineTo(px,py+dy*c)}g.stroke()}g.globalAlpha=1}
+    return;
+  }
   const a=detAim();g.lineWidth=3*D;
   for(const b of detBoxes()){
     const hot=a&&a.b.id===b.id;if(b.n<2)continue;g.strokeStyle=hot?'#ff1744':'rgba(255,255,255,.55)';
