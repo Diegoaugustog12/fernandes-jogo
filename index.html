@@ -90,6 +90,7 @@ main{position:relative;flex:1;margin:0 4vw}
 #lBar{position:absolute;right:0;bottom:8px;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;max-width:68%}.fbtn.sm{padding:0 16px;font-size:15px;height:48px}
 #lHint{position:absolute;left:0;bottom:22px;font-weight:700;opacity:.85;max-width:30%}
 #over p{white-space:pre-line}
+#qrov{position:fixed;inset:0;z-index:25;display:grid;place-items:center;background:rgba(0,10,40,.85)}#qrov.hide{display:none}#qrov>div{background:#0b1a3d;border:2px solid #4a7bff;padding:14px 18px;text-align:center;font-weight:800;letter-spacing:1px;color:#fff}#qrc{display:block;margin:0 auto;background:#fff;image-rendering:pixelated}#qrt{margin:8px 0;font-size:15px}#qrx{padding:8px 24px}
 #over{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,10,40,.7)}
 #over div{background:rgba(15,35,80,.95);padding:26px 34px;text-align:center;clip-path:polygon(0 0,100% 0,100% 88%,94% 100%,0 100%);min-width:300px}
 #over h2{margin:0 0 8px;font:italic 800 38px Bahnschrift}
@@ -173,16 +174,18 @@ header{height:46px}.sq{width:42px;height:36px;font-size:22px}
       <div class="big" id="lTitle"></div>
       <div id="slots"></div>
       <div id="lHint"></div>
-      <div id="lBar"><button class="fbtn sm" id="lMode">MODO</button><button class="fbtn sm" id="lLim">ABATES</button><button class="fbtn sm" id="lShare">CONVIDAR</button><button class="fbtn" id="lTeam">TROCAR DE EQUIPE</button><button class="fbtn gr" id="lGo">PRONTO</button></div>
+      <div id="lBar"><button class="fbtn sm" id="lMode">MODO</button><button class="fbtn sm" id="lLim">ABATES</button><button class="fbtn sm" id="lShare">CONVIDAR</button><button class="fbtn sm" id="lQr">QR CODE</button><button class="fbtn" id="lTeam">TROCAR DE EQUIPE</button><button class="fbtn gr" id="lGo">PRONTO</button></div>
     </section>
     <section id="s-stand" class="scr hide"><div class="panel"><div>RANKING<br><span id="stTxt"></span><br><small style="opacity:.6;font-size:11px;letter-spacing:1px">Modelos 3D das armas: Quaternius (CC0) · Sons: Magnific</small></div></div></section>
     <section id="s-store" class="scr hide"><div class="panel"><div>LOJA<br>Em breve. Ganhe moedas (L) abatendo bots<br>e compre armas no ARSENAL.<br><small>Modelos 3D das armas: Quaternius (CC0)</small></div></div></section>
   </main>
 </div>
 
+<div id="qrov" class="hide"><div><canvas id="qrc"></canvas><p id="qrt"></p><button id="qrx" class="alt">FECHAR</button></div></div>
 <div id="over" class="hide"><div><h2 id="oT"></h2><p id="oP"></p><button id="oA"></button><button id="oB" class="alt"></button></div></div>
 
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onload="window.__t3&&__t3()" onerror="window.__e3=1;window.__t3&&__t3()"></script>
+<script src="qr.js"></script>
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="window.__ep=1"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -925,6 +928,15 @@ $('lShare').onclick=async()=>{
   try{if(navigator.share){await navigator.share({title:'Fernandes',text:tx_,url:u});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(tx_+'\n'+u);rStatLobby('Link copiado: '+u)}catch(e){rStatLobby('Código da sala: '+roomCode)}
 };
+$('lQr').onclick=()=>{
+  if(!window.qrcode){rStatLobby('QR indisponível: use CONVIDAR');return}
+  const u=location.href.split('#')[0].split('?')[0]+'#'+roomCode,q=qrcode(0,'M');q.addData(u);q.make();
+  const n=q.getModuleCount(),px=Math.max(3,Math.floor(Math.min(innerHeight*.62,innerWidth*.8,320)/(n+8))),c=$('qrc'),X=c.getContext('2d');
+  c.width=c.height=(n+8)*px;X.fillStyle='#fff';X.fillRect(0,0,c.width,c.height);X.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))X.fillRect((k+4)*px,(r+4)*px,px,px);
+  $('qrt').textContent='SALA '+roomCode+' · aponte a câmera do celular';$('qrov').classList.remove('hide');
+};
+$('qrx').onclick=()=>$('qrov').classList.add('hide');
 $('rCreate').onclick=createRoom;$('rJoin').onclick=joinRoom;
 $('rCode').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'')};
 
