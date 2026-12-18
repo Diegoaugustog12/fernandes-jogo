@@ -631,7 +631,7 @@ function update(dt){
   t+=dt;flash=Math.max(0,flash-dt);recoil=Math.max(0,recoil-dt*8);
   zv+=((aimHeld?1.7:1)-zv)*Math.min(1,dt/(WP.aim+.05));SE=S*zv;
   if(reloadT>0){reloadT-=dt;if(reloadT<=0){ammo=WP.mag;beep(500,.1,'triangle',.05)}}
-  if(cd>0&&MP&&MP.hold){}else if(cd>0){const c0=Math.ceil(cd);cd-=dt;if(cd<=0){a0=null;yaw=0;goSound()}else if(Math.ceil(cd)<c0)cdSound()}
+  if(cd>0&&MP&&MP.hold){}else if(cd>0){const c0=Math.ceil(cd);cd-=dt;if(cd<=0){a0=null;yaw=0;goSound();DBG.cdMs=performance.now()-DBG.t0}else if(Math.ceil(cd)<c0)cdSound()}
   if(MP){for(const p of MP.players)p.flash=Math.max(0,p.flash-dt);MP.feed=MP.feed.filter(f=>(f.t+=dt)<4);if(!MP.me.alive&&!MP.over){MP.respT-=dt;if(MP.respT<=0)respawn()}}
   if(trigger&&WP.auto)tryFire();
   spawnT-=dt;
@@ -1004,7 +1004,7 @@ function die(by){
 function respawn(){MP.me.hp=100;MP.me.alive=true;hp=100;ammo=WP.mag;reloadT=0;emit({t:'spawn',id:myId})}
 function onGame(m){
   if(!MP)return;
-  if(m.t==='go'){MP.hold=false;cd=4;a0=null}
+  if(m.t==='go'){MP.hold=false;cd=4;a0=null;DBG.t0=performance.now()}
   else if(m.t==='fire'){const p=P_(m.id);if(p&&p!==MP.me){p.flash=.08;gunSound(wp(p.wp).t,Math.max(.12,.9-p.d/16),p.wp)}}
   else if(m.t==='dmg'){
     const v=P_(m.to);if(!v||!v.alive)return;v.hp-=m.d;
@@ -1183,13 +1183,33 @@ function drawPlayers(){
 /* link com #CODIGO entra direto na sala */
 addEventListener('load',()=>setTimeout(()=>{const h=location.hash.replace('#','').toUpperCase();if(/^[A-Z]{4}$/.test(h)){openRoom('ffa');$('rCode').value=h;joinRoom()}},700));
 
+/* ---------- diagnóstico de desempenho (abra o jogo com ?dbg=1) ---------- */
+const DBG={on:/[?&]dbg=1/.test(location.search),u:0,d:0,r:0,n:0,mx:0,lt:0,ltm:0,at:0,el:null,cdMs:0,t0:0,fr:0};
+if(DBG.on)try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{DBG.lt++;DBG.ltm=Math.max(DBG.ltm,e.duration)})).observe({entryTypes:['longtask']})}catch(e){}
+function dbgShow(now){
+  if(now-DBG.at<1000)return;const sec=(now-DBG.at)/1000;DBG.at=now;
+  if(!DBG.el){DBG.el=document.createElement('pre');DBG.el.style.cssText='position:fixed;left:6px;top:6px;z-index:60;margin:0;padding:6px 8px;background:rgba(0,0,0,.75);color:#7CFC00;font:11px/1.25 monospace;pointer-events:none;white-space:pre';document.body.appendChild(DBG.el)}
+  const n=Math.max(1,DBG.n),m=performance.memory,tr=stream&&stream.getVideoTracks&&stream.getVideoTracks()[0],st=tr&&tr.getSettings?tr.getSettings():{};
+  DBG.el.textContent=['FPS '+Math.round(DBG.n/sec)+'  pior quadro '+Math.round(DBG.mx)+' ms',
+   'update '+(DBG.u/n).toFixed(1)+' | 2D '+(DBG.d/n).toFixed(1)+' | 3D '+(DBG.r/n).toFixed(1)+' ms',
+   'tarefas longas '+DBG.lt+' (max '+Math.round(DBG.ltm)+' ms)',
+   'qualidade '+qi+' · tela '+W+'x'+H+' · DPR '+(devicePixelRatio||1),
+   'camera '+(cam?(vid.videoWidth+'x'+vid.videoHeight+' @'+(st.frameRate?Math.round(st.frameRate):'?')):'nao')+' · modo '+mode,
+   'detector '+(DET.kind||(DET.ready?'?':'carregando'))+(DET.dur?' '+Math.round(DET.dur)+' ms':'')+' · cont '+(DET.cont?1:0),
+   'contagem real '+(DBG.cdMs?(DBG.cdMs/1000).toFixed(1)+' s':'...'),
+   'CPU '+(navigator.hardwareConcurrency||'?')+' · RAM '+(navigator.deviceMemory||'?')+' GB'+(m?' · heap '+Math.round(m.usedJSHeapSize/1048576)+' MB':'')].join('\n');
+  DBG.u=DBG.d=DBG.r=DBG.n=DBG.mx=0;DBG.lt=0;DBG.ltm=0;
+}
 function loop(ts){
   if(!playing)return;
   if(FPSCAP&&ts-fT<1000/FPSCAP-3){requestAnimationFrame(loop);return}
-  fT=ts;autoQ(ts);
+  const fr=ts-fT;fT=ts;autoQ(ts);
   const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+  const a=performance.now();
   if(!paused)update(dt);
-  if(playing){draw();render3game()}
+  const b=performance.now();let c=b,d=b;
+  if(playing){draw();c=performance.now();render3game();d=performance.now()}
+  if(DBG.on){DBG.u+=b-a;DBG.d+=c-b;DBG.r+=d-c;DBG.n++;DBG.mx=Math.max(DBG.mx,fr||0);dbgShow(ts)}
   requestAnimationFrame(loop);
 }
 
@@ -1219,7 +1239,7 @@ async function startGame(){
     catch(e){cam=false;warn(!navigator.mediaDevices?'Câmera indisponível (precisa de HTTPS): usando fundo simulado.':e&&e.name==='NotAllowedError'?'Permissão da câmera negada: usando fundo simulado. Libere nas configurações do navegador.':'Câmera não encontrada ou em uso: usando fundo simulado.')}
   }else{vid.classList.add('hide');cam=false}
   if(mode!=='solo'&&cam){loadDet();if(qi<2)setQ(2)}
-  reset();if(R3){placeGame();setGun(WP,true)}playing=true;paused=false;last=performance.now();qWarm=last+2000;qN=qT=0;qLast=last;chkOri();
+  reset();if(R3){placeGame();setGun(WP,true)}DBG.t0=performance.now();DBG.cdMs=0;playing=true;paused=false;last=performance.now();qWarm=last+2000;qN=qT=0;qLast=last;chkOri();
   setTimeout(()=>{if(playing&&!sensor)warn(TOUCH?'Sem giroscópio/permissão: arraste o dedo na tela para olhar.':'Arraste com o mouse para olhar.')},3000);
   requestAnimationFrame(loop);
 }
