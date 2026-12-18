@@ -284,14 +284,14 @@ const LEN={pistol:2.8,smg:3.6,shotgun:6,rifle:5};
 function init3(){
   if(R3||!window.THREE)return;
   try{
-    const r=new THREE.WebGLRenderer({canvas:$('gl'),alpha:true,antialias:!LOW,precision:LOW?'mediump':'highp'});
+    const r=new THREE.WebGLRenderer({canvas:$('gl'),alpha:true,antialias:!LOW&&(devicePixelRatio||1)<2,powerPreference:'high-performance',precision:LOW?'mediump':'highp'});
     r.setPixelRatio(PR3());
     const sc=new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xdbe8ff,0x40507a,1.8));
     const a=new THREE.DirectionalLight(0xffffff,1.6);a.position.set(2,3,4);sc.add(a);
-    const b=new THREE.DirectionalLight(0x88aaff,1.4);b.position.set(-3,1,-2);sc.add(b);
+    const b=new THREE.DirectionalLight(0x88aaff,1.4);b.position.set(-3,1,-2);if(!LOW)sc.add(b);
     R3={r,sc,cm:new THREE.PerspectiveCamera(30,1,.1,50)};
-    $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();R3.lost=1});$('gl').addEventListener('webglcontextrestored',()=>{R3.lost=0});
+    $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();R3.lost=1});$('gl').addEventListener('webglcontextrestored',()=>{R3.lost=0;R3.k=''});
   }catch(e){R3=null}
   if(!R3)warn('Sem 3D (WebGL indisponível ou lento): armas em modo 2D.');
   else loadHand();
@@ -306,12 +306,13 @@ function loadHand(){
 }
 function addHand3(Q,L,sy,pistol){
   const b=new THREE.Box3().setFromObject(HAND3),sz=b.getSize(new THREE.Vector3()),ct=b.getCenter(new THREE.Vector3()),k=Math.min(L,4.2)/Math.max(sz.x,sz.y,sz.z);
-  const mk=(sc,mir,x,y,z,rx,ry,rz)=>{const m=HAND3.clone(true);m.position.copy(ct).multiplyScalar(-1);const w=new THREE.Group();w.add(m);const o=new THREE.Group();o.add(w);o.scale.set(sc*k*(mir?-1:1),sc*k,sc*k);o.rotation.set(rx,ry,rz);o.position.set(x,y,z);Q.add(o)};
+  const mk=(sc,mir,x,y,z,rx,ry,rz)=>{const m=HAND3.clone(true);if(CHEAP())m.traverse(o=>{if(o.material&&!o.material.isMeshLambertMaterial){const q=o.material;o.material=new THREE.MeshLambertMaterial({map:q.map,color:q.color,side:2})}});m.position.copy(ct).multiplyScalar(-1);const w=new THREE.Group();w.add(m);const o=new THREE.Group();o.add(w);o.scale.set(sc*k*(mir?-1:1),sc*k,sc*k);o.rotation.set(rx,ry,rz);o.position.set(x,y,z);Q.add(o)};
   const sm=L<4&&!pistol;
   mk(sm?.42:HP.s,0,-(L>5.5?L*.1:L*.22)+(sm?-.2:HP.x),-sy*.3+(sm?.15:HP.y)+(pistol?.6:0),HP.z,HP.rx,HP.ry,HP.rz);
   if(!pistol)mk(sm?.36:HP.s2,1,(L>5.5?L*.26:L*.16)+(sm?.35:HP.x2),-sy*.34+(sm?.2:HP.y2),HP.z2,HP.rx2,HP.ry2,HP.rz2);
 }
-const MT=(c,m=.7,r=.4)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+const CHEAP=()=>LOW||qi>=2;
+const MT=(c,m=.7,r=.4)=>CHEAP()?new THREE.MeshLambertMaterial({color:c}):new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
 function bx(G,w,h,d,x,y,z,c,m,rz=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),MT(c,m));o.position.set(x,y,z);o.rotation.z=rz;G.add(o);return o}
 function cy(G,r,l,x,y,z,c){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,16),MT(c,.8,.3));o.rotation.z=Math.PI/2;o.position.set(x,y,z);G.add(o)}
 function buildGun(w,h){
@@ -416,7 +417,7 @@ function makeThumbs(){
 }
 function placeGame(){
   const c=$('gl');Object.assign(c.style,{left:'0px',top:'0px',width:'100%',height:'100%',zIndex:4});c.classList.remove('hide');
-  R3.r.setPixelRatio(PR3());R3.r.setSize(innerWidth,innerHeight,false);R3.cm.aspect=innerWidth/innerHeight;R3.cm.fov=50;R3.cm.position.set(0,0,0);R3.cm.rotation.set(0,0,0);R3.cm.updateProjectionMatrix();
+  R3.r.setPixelRatio(PR3());R3.r.setSize(innerWidth,innerHeight,false);R3.cm.aspect=innerWidth/innerHeight;R3.cm.fov=50;R3.cm.position.set(0,0,0);R3.cm.rotation.set(0,0,0);R3.cm.updateProjectionMatrix();R3.k='';
 }
 function render3game(){
   if(!R3||!gun3||R3.lost)return;
@@ -426,7 +427,8 @@ function render3game(){
   gun3.rotation.set(recoil*.08+.1,Math.PI/2+.42*(1-z)+.1*z,-.04);
   gun3.position.set(.3*(1-z),-.4*(1-z)-.3*z+recoil*.02,-(.75+(gun3.userData.len||3.6)*.15)+recoil*.1);
   gun3.userData.flash.visible=false;
-  R3.r.render(R3.sc,R3.cm);
+  const k_=recoil.toFixed(3)+'|'+zv.toFixed(3)+'|'+gun3.id+'|'+innerWidth+'x'+innerHeight+'|'+qi;
+  if(R3.k!==k_||t-shotT<.1){R3.r.render(R3.sc,R3.cm);R3.k=k_}
   let mz=$('mz');if(!mz){mz=document.createElement('div');mz.id='mz';mz.style.cssText='position:fixed;left:0;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;pointer-events:none;z-index:5;display:none;background:radial-gradient(circle,rgba(255,250,210,.95) 0,rgba(255,200,90,.65) 22%,rgba(255,140,30,.25) 50%,rgba(255,120,20,0) 72%);filter:blur(5px);mix-blend-mode:screen';document.body.appendChild(mz)}
   if(t-shotT<.06){const v=new THREE.Vector3();gun3.userData.flash.getWorldPosition(v);v.project(R3.cm);const k=1-(t-shotT)/.06;mz.style.display='block';mz.style.transform='translate('+((v.x*.5+.5)*innerWidth)+'px,'+((-v.y*.5+.5)*innerHeight)+'px) scale('+(.5+.7*k)+')';mz.style.opacity=k}else mz.style.display='none';
 }
@@ -440,7 +442,7 @@ let rzT=0;
 function onResize(){resize();chkOri();if(R3){if(playing)placeGame();else if(cur==='home')place3($('hSvg'));else if(cur==='armory')place3($('aSvg'))}}
 addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(onResize,120)});resize();
 // qualidade automática: mede FPS em janelas de ~1,5 s (ignora os 2 s iniciais e pausas > 1 s) e baixa a resolução se < 42 fps
-function setQ(i){qi=i;sizeCv();if(R3&&playing)placeGame();qWarm=performance.now()+800;qN=qT=0}
+function setQ(i){const pq=qi;qi=i;if(R3&&playing&&gun3&&pq<2&&i>=2)setTimeout(()=>{if(playing)setGun(WP,true)},0);sizeCv();if(R3&&playing)placeGame();qWarm=performance.now()+800;qN=qT=0}
 function autoQ(ts){
   const d=ts-qLast;qLast=ts;
   if(d>1000||ts<qWarm){qN=qT=0;return}
@@ -1283,7 +1285,7 @@ async function startGame(){
   try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   if(!window._oriOn){addEventListener('deviceorientation',onOri);window._oriOn=1}
   if(camOn){
-    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:1280},height:{ideal:LOW?480:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true}
+    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true}
     catch(e){cam=false;warn(!navigator.mediaDevices?'Câmera indisponível (precisa de HTTPS): usando fundo simulado.':e&&e.name==='NotAllowedError'?'Permissão da câmera negada: usando fundo simulado. Libere nas configurações do navegador.':'Câmera não encontrada ou em uso: usando fundo simulado.')}
   }else{vid.classList.add('hide');cam=false}
   if(mode!=='solo'&&cam){loadDet();if(qi<2)setQ(2)}
