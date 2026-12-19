@@ -836,7 +836,7 @@ async function joinRoom(a){
   if(code.length!==4){rStat('Digite o código de 4 letras.');return}
   if(!needPeer())return;await prep();cleanNet();rStat('Entrando…');
   const fail=s=>{clearTimeout(joinTo);cleanNet();if(a<2){rStat('Tentando de novo ('+(a+2)+'/3)…');joinTo=setTimeout(()=>joinRoom(a+1),1200)}else rStat(s)};
-  joinTo=setTimeout(()=>fail('Conexão falhou — tente Wi-Fi (ou confira o código).'),9000);
+  joinTo=setTimeout(()=>fail('Conexão falhou — tente Wi-Fi (ou confira o código).'),a?16000:20000);
   peer=mkPeer();
   peer.on('open',id=>{
     myId=id;hostConn=peer.connect('fnd-'+code,{reliable:true});
