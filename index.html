@@ -534,9 +534,11 @@ function torchSet(on){
     return tk.applyConstraints({torch:on});
   });
 }
-function torchPulse(){const T=TORCH;if(!T.tk||T.busy)return;T.busy=1;clearTimeout(T.off);T.n++;
-  const wd=setTimeout(()=>{T.busy=0},600);
-  torchSet(true).then(()=>{T.off=setTimeout(()=>torchSet(false).catch(()=>{}).finally(()=>{clearTimeout(wd);T.busy=0}),80)}).catch(e=>{clearTimeout(wd);T.err=String(e&&e.name||e);T.busy=0})}
+function torchPulse(){const T=TORCH;if(!T.tk)return;T.n++;clearTimeout(T.off);
+  const off=()=>{T.off=setTimeout(()=>{T.on=0;torchSet(false).catch(()=>{})},170)};
+  if(T.on){off();return}
+  if(T.busy)return;T.busy=1;
+  torchSet(true).then(()=>{T.on=1;T.busy=0;off()}).catch(e=>{T.err=String(e&&e.name||e);T.busy=0})}
 let mzT=-9e9,mzS=1,mzR=0,mzSeen=1,en,fx,txts,bolts,dirs,score,hp,kills,t,spawnT,shotT,flash,hm,ammo,reloadT,recoil,zv,aimHeld,trigger,nid,last,cd=0;
 const ptr=new Map();
 let HS=false,cb=0,lk=-9,wv=1;
@@ -1321,7 +1323,7 @@ async function startGame(){
   try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   if(!window._oriOn){addEventListener('deviceorientation',onOri);window._oriOn=1}
   if(camOn){
-    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{const tk=stream.getVideoTracks()[0];TORCH.tk=tk&&tk.getCapabilities&&tk.getCapabilities().torch?tk:null;if(!TORCH.tk)warn('Lanterna indisponível neste navegador/celular (tente o Chrome).')}catch(e){TORCH.tk=null}}
+    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{const tk=stream.getVideoTracks()[0];TORCH.tk=tk&&tk.getCapabilities&&tk.getCapabilities().torch?tk:null;warn(TORCH.tk?'Lanterna pronta: ela acende a cada tiro.':'Lanterna indisponível neste navegador/celular (tente o Chrome).')}catch(e){TORCH.tk=null}}
     catch(e){cam=false;warn(!navigator.mediaDevices?'Câmera indisponível (precisa de HTTPS): usando fundo simulado.':e&&e.name==='NotAllowedError'?'Permissão da câmera negada: usando fundo simulado. Libere nas configurações do navegador.':'Câmera não encontrada ou em uso: usando fundo simulado.')}
   }else{vid.classList.add('hide');cam=false}
   if(mode!=='solo'&&cam){loadDet();if(qi<2)setQ(2)}
