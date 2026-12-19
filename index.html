@@ -1195,11 +1195,11 @@ function lockHit(){
   if(Math.abs(dy)<=L.hw+m&&Math.abs(dp)<=L.hh+m)return{head:dp>L.hh*.56&&Math.abs(dy)<L.hw*.35};
   return null;
 }
-function detShot(){
+function detShot(pre){
   if(!DET.m||(!window.__detSrc&&vid.readyState<2))return;
-  const lk=lockHit();if(lk&&MP&&MP.me.alive&&!MP.over)detApply(lk.head);
-  if(DET.busy){if(!lk)DET.pend=(DET.pend||0)+1;return}
-  const src=window.__detSrc||vid,t0=performance.now(),sw_=src.videoWidth||src.width,sh_=src.videoHeight||src.height,q_=Math.round(Math.min(sw_,sh_)*.9),y0=yaw,p0=pitch,cred=!!lk;DET.busy=1;
+  const lk=pre?null:lockHit();if(lk&&MP&&MP.me.alive&&!MP.over)detApply(lk.head);
+  if(DET.busy){if(!lk&&!pre)DET.pend=(DET.pend||0)+1;return}
+  const src=window.__detSrc||vid,t0=performance.now(),sw_=src.videoWidth||src.width,sh_=src.videoHeight||src.height,q_=Math.round(Math.min(sw_,sh_)*.9),y0=yaw,p0=pitch,cred=!!lk||!!pre;DET.busy=1;
   DET.m.detect(src,{x:Math.round((sw_-q_)/2),y:Math.round((sh_-q_)/2),w:q_,h:q_}).then(r=>{
     DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;DET.dur=performance.now()-t0;DET.lat=DET.lat?DET.lat*.7+DET.dur*.3:DET.dur;
     const bx=r.filter(o=>o.class==='person').map(o=>detMap(o.bbox)),cx=W/2,cy=H/2;let hit=null;
@@ -1207,7 +1207,7 @@ function detShot(){
     DET.shotBx=bx;DET.shotAt=performance.now();DET.shotHit=!!hit;
     const n=(cred?0:1)+(DET.pend||0);DET.pend=0;
     if(hit){
-      const b=hit.b;DET.lock={Y:y0+(b.x+b.w/2-cx)/SE,P:p0-(b.y+b.h/2-cy)/SE,hw:b.w/2/SE,hh:b.h/2/SE,until:performance.now()+1500};
+      const b=hit.b;DET.lock={Y:y0+(b.x+b.w/2-cx)/SE,P:p0-(b.y+b.h/2-cy)/SE,hw:b.w/2/SE,hh:b.h/2/SE,until:performance.now()+(DET.lat>150?3000:1500)};
       if(MP&&MP.me.alive&&!MP.over)for(let i=0;i<n;i++)setTimeout(()=>detApply(hit.head),i*70);
     }else DET.lock=null;
   }).catch(()=>{}).then(()=>{DET.busy=0});
@@ -1218,6 +1218,8 @@ function detAim(){
 }
 function drawDet(){
   if(!DET.ready){label('Carregando detector de pessoas...',W/2,H*.12,H*.035,'#ffb300','center');return}
+  {const sp=Math.hypot(norm(yaw-(DET.py||0)),pitch-(DET.pp||0));DET.py=yaw;DET.pp=pitch;const n_=performance.now();
+   if(!DET.cont&&DET.lat>150&&sp<.8&&!DET.busy&&n_>(DET.nextScan||0)&&MP&&MP.me.alive&&!MP.over){DET.nextScan=n_+Math.max(900,DET.lat*2.5);detShot(true)}}
   detTick(performance.now());
   label('DETECTOR: '+(DET.kind||'?')+(DET.dur?' · '+Math.round(DET.dur)+' ms':''),W/2,H*.97,H*.022,'rgba(255,255,255,.35)','center');
   if(!DET.cont){
