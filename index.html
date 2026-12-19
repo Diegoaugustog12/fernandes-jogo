@@ -525,16 +525,26 @@ addEventListener('touchend',()=>actx(),true);
 {const b=document.createElement('button');b.id='muteBtn';b.textContent=muted?'🔇':'🔊';b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:16px;opacity:.6;padding:0';b.onclick=e=>{e.stopPropagation();setMute(!muted)};document.body.appendChild(b);const b2=$('mute2');b2.textContent=muted?'🔇':'🔊';b2.onclick=e=>{e.stopPropagation();setMute(!muted)}}
 
 const TORCH={tk:null,busy:0,off:0,err:'',n:0,ic:null};
+async function torchProbe(tk){
+  const T=TORCH;let caps={};try{caps=tk.getCapabilities?tk.getCapabilities():{}}catch(e){}
+  T.diag='caps:'+Object.keys(caps).join(',');
+  if(caps.torch)return true;
+  await new Promise(r=>setTimeout(r,900));
+  try{caps=tk.getCapabilities();if(caps.torch){T.diag+=' (tardio)';return true}}catch(e){}
+  try{const ic=new ImageCapture(tk),pc=await ic.getPhotoCapabilities();T.diag+=' fill:'+(pc.fillLightMode||[]).join('/');
+    if(pc.fillLightMode&&(pc.fillLightMode.indexOf('flash')>=0||pc.fillLightMode.indexOf('torch')>=0)){T.ic=ic;T.fill=1;return true}}catch(e){T.diag+=' ic:'+String(e&&e.name||e)}
+  return false;
+}
 async function torchFind(vc){
   // celulares com várias câmeras: 'environment' pode abrir a ultra-wide (sem flash). Procura a traseira que tem lanterna.
   try{
     const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&/back|tras|environment|rear/i.test(d.label));
-    if(ds.length<2)return;
+    TORCH.diag=(TORCH.diag||'')+' cams:'+ds.length+'/'+ds.map(d=>d.label.slice(-16)).join('|');if(ds.length<2)return;
     stream.getTracks().forEach(k=>k.stop());
     for(const d of ds){
       let s2;try{s2=await navigator.mediaDevices.getUserMedia({video:Object.assign({},vc,{deviceId:{exact:d.deviceId}}),audio:false})}catch(e){continue}
       const tk=s2.getVideoTracks()[0];
-      if(tk&&tk.getCapabilities&&tk.getCapabilities().torch){stream=s2;vid.srcObject=s2;await vid.play();TORCH.tk=tk;TORCH.cam=d.label;return}
+      if(tk&&await torchProbe(tk)){stream=s2;vid.srcObject=s2;await vid.play();TORCH.tk=tk;TORCH.cam=d.label;return}
       s2.getTracks().forEach(k=>k.stop());
     }
     stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});vid.srcObject=stream;await vid.play();
@@ -542,6 +552,7 @@ async function torchFind(vc){
 }
 function torchSet(on){
   const T=TORCH,tk=T.tk;
+  if(T.fill&&T.ic)return T.ic.setOptions({fillLightMode:on?'torch':'off'});
   return tk.applyConstraints({advanced:[{torch:on}]}).catch(e=>{
     T.err=String(e&&e.name||e);
     if(T.ic===null){try{T.ic=new ImageCapture(tk)}catch(x){T.ic=false}}
@@ -1298,7 +1309,7 @@ function dbgShow(now){
    'camera '+(cam?(vid.videoWidth+'x'+vid.videoHeight+' @'+(st.frameRate?Math.round(st.frameRate):'?')):'nao')+' · modo '+mode,
    'detector '+(DET.kind||(DET.ready?'?':'carregando'))+(DET.gpu?' GPU':' CPU')+(DET.dur?' '+Math.round(DET.dur)+' ms':'')+' · cont '+(DET.cont?1:0),
    'equilibrio: seu '+Math.round(DET.lat||0)+' ms · media '+BAL.T+' ms · atraso extra '+balExtra()+' ms · folga x'+balTol().toFixed(2),
-   'lanterna '+(TORCH.tk?'ok':'indisponivel')+' · pulsos '+TORCH.n+(TORCH.cam?' · '+TORCH.cam:'')+(TORCH.err?' · erro '+TORCH.err:''),
+   'lanterna '+(TORCH.tk?'ok':'indisponivel')+' · pulsos '+TORCH.n+(TORCH.cam?' · '+TORCH.cam:'')+(TORCH.diag?' · '+TORCH.diag:'')+(TORCH.err?' · erro '+TORCH.err:''),
    'contagem real '+(DBG.cdMs?(DBG.cdMs/1000).toFixed(1)+' s':'...'),
    'CPU '+(navigator.hardwareConcurrency||'?')+' · RAM '+(navigator.deviceMemory||'?')+' GB'+(m?' · heap '+Math.round(m.usedJSHeapSize/1048576)+' MB':'')].join('\n');
   DBG.u=DBG.d=DBG.r=DBG.n=DBG.mx=0;DBG.lt=0;DBG.ltm=0;
@@ -1338,7 +1349,7 @@ async function startGame(){
   try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   if(!window._oriOn){addEventListener('deviceorientation',onOri);window._oriOn=1}
   if(camOn){
-    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{const tk=stream.getVideoTracks()[0];TORCH.tk=tk&&tk.getCapabilities&&tk.getCapabilities().torch?tk:null;if(!TORCH.tk)await torchFind({facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}});warn(TORCH.tk?'Lanterna pronta: ela acende a cada tiro.':'Lanterna indisponível neste navegador/celular (tente o Chrome).')}catch(e){TORCH.tk=null}}
+    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{const tk=stream.getVideoTracks()[0];TORCH.tk=tk&&await torchProbe(tk)?tk:null;if(!TORCH.tk)await torchFind({facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}});warn(TORCH.tk?'Lanterna pronta: ela acende a cada tiro.':'Lanterna indisponível ('+(TORCH.diag||'?')+')',14000)}catch(e){TORCH.tk=null}}
     catch(e){cam=false;warn(!navigator.mediaDevices?'Câmera indisponível (precisa de HTTPS): usando fundo simulado.':e&&e.name==='NotAllowedError'?'Permissão da câmera negada: usando fundo simulado. Libere nas configurações do navegador.':'Câmera não encontrada ou em uso: usando fundo simulado.')}
   }else{vid.classList.add('hide');cam=false}
   if(mode!=='solo'&&cam){loadDet();if(qi<2)setQ(2)}
