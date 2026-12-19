@@ -524,9 +524,19 @@ addEventListener('pointerdown',e=>{actx();if(e.target.closest&&e.target.closest(
 addEventListener('touchend',()=>actx(),true);
 {const b=document.createElement('button');b.id='muteBtn';b.textContent=muted?'🔇':'🔊';b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:16px;opacity:.6;padding:0';b.onclick=e=>{e.stopPropagation();setMute(!muted)};document.body.appendChild(b);const b2=$('mute2');b2.textContent=muted?'🔇':'🔊';b2.onclick=e=>{e.stopPropagation();setMute(!muted)}}
 
-const TORCH={tk:null,busy:0,off:0};
-function torchPulse(){const T=TORCH;if(!T.tk||T.busy)return;T.busy=1;clearTimeout(T.off);
-  T.tk.applyConstraints({advanced:[{torch:true}]}).then(()=>{T.off=setTimeout(()=>T.tk.applyConstraints({advanced:[{torch:false}]}).catch(()=>{}).finally(()=>{T.busy=0}),70)}).catch(()=>{T.busy=0;T.tk=null})}
+const TORCH={tk:null,busy:0,off:0,err:'',n:0,ic:null};
+function torchSet(on){
+  const T=TORCH,tk=T.tk;
+  return tk.applyConstraints({advanced:[{torch:on}]}).catch(e=>{
+    T.err=String(e&&e.name||e);
+    if(T.ic===null){try{T.ic=new ImageCapture(tk)}catch(x){T.ic=false}}
+    if(T.ic&&T.ic.setOptions)return T.ic.setOptions({torch:on});
+    return tk.applyConstraints({torch:on});
+  });
+}
+function torchPulse(){const T=TORCH;if(!T.tk||T.busy)return;T.busy=1;clearTimeout(T.off);T.n++;
+  const wd=setTimeout(()=>{T.busy=0},600);
+  torchSet(true).then(()=>{T.off=setTimeout(()=>torchSet(false).catch(()=>{}).finally(()=>{clearTimeout(wd);T.busy=0}),80)}).catch(e=>{clearTimeout(wd);T.err=String(e&&e.name||e);T.busy=0})}
 let mzT=-9e9,mzS=1,mzR=0,mzSeen=1,en,fx,txts,bolts,dirs,score,hp,kills,t,spawnT,shotT,flash,hm,ammo,reloadT,recoil,zv,aimHeld,trigger,nid,last,cd=0;
 const ptr=new Map();
 let HS=false,cb=0,lk=-9,wv=1;
@@ -1109,7 +1119,7 @@ function drawSoldier(p,x,y,R,col){
 /* ---------- detecção de pessoas pela câmera (multiplayer): o tiro acerta quem aparece na tela ---------- */
 const BAL={T:0,lat:new Map()};
 const balExtra=()=>{const d=BAL.T-(DET.lat||0);return BAL.T&&DET.lat&&d>40?Math.min(250,Math.round(d)):0};
-const balTol=()=>{const r=BAL.T&&DET.lat?(DET.lat-BAL.T)/BAL.T:0;return r>.15?1+Math.min(.7,r):1};
+const balTol=()=>{const r=BAL.T&&DET.lat?(DET.lat-BAL.T)/BAL.T:0;return r>.15?1+Math.min(2.2,r*1.2):1};
 const DET={cont:/[?&]det=cont/.test(location.search),m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
 const DETON=()=>!!(MP&&cam);
 async function mpDet(){
@@ -1122,16 +1132,20 @@ async function mpDet(){
 function workerDet(){
   // detector em Web Worker (CPU): a inferência não trava a tela do jogo
   return new Promise((ok,no)=>{
-    const code=["const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';let od;",
-    "(async()=>{try{const mod=await import(V+'/vision_bundle.mjs'),fs=await mod.FilesetResolver.forVisionTasks(V+'/wasm');",
-    "od=await mod.ObjectDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',delegate:'CPU'},scoreThreshold:.3,categoryAllowlist:['person'],runningMode:'IMAGE',maxResults:6});postMessage({ready:1})}catch(e){postMessage({err:String(e)})}})();",
-    "onmessage=e=>{let r=[];const b=e.data.bmp;try{if(od)r=od.detect(b).detections.map(d=>[d.boundingBox.originX,d.boundingBox.originY,d.boundingBox.width,d.boundingBox.height])}catch(x){}try{b.close()}catch(x){}postMessage({id:e.data.id,r:r})};"].join('\n');
+    const code=["const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';let od,odc,og,fsr,mod;",
+    "const mk=d=>mod.ObjectDetector.createFromOptions(fsr,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',delegate:d},scoreThreshold:.3,categoryAllowlist:['person'],runningMode:'IMAGE',maxResults:6});",
+    "const run=(o,b)=>o.detect(b).detections.map(d=>[d.boundingBox.originX,d.boundingBox.originY,d.boundingBox.width,d.boundingBox.height]);",
+    "(async()=>{try{mod=await import(V+'/vision_bundle.mjs');fsr=await mod.FilesetResolver.forVisionTasks(V+'/wasm');odc=await mk('CPU');od=odc;try{og=await mk('GPU')}catch(e){og=null}postMessage({ready:1,gpu:!!og})}catch(e){postMessage({err:String(e)})}})();",
+    "onmessage=e=>{const b=e.data.bmp;",
+    " if(e.data.bench){let g=0;try{if(og){run(og,b);let t0=performance.now();for(let i=0;i<3;i++)run(og,b);const tg=performance.now()-t0;run(odc,b);t0=performance.now();for(let i=0;i<3;i++)run(odc,b);const tc=performance.now()-t0;if(tg<tc*.85){od=og;g=1}else od=odc}}catch(x){od=odc;og=null}try{b.close()}catch(x){}postMessage({bench:1,gpu:g});return}",
+    " let r=[];try{if(od)r=run(od,b)}catch(x){if(od!==odc){od=odc;og=null;try{r=run(od,b)}catch(y){}}}try{b.close()}catch(x){}postMessage({id:e.data.id,r:r})};"].join('\n');
     let w,id=0;const pend=new Map();
     try{w=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})))}catch(e){no(e);return}
     const to=setTimeout(()=>{try{w.terminate()}catch(e){}no('timeout')},60000);
     w.onerror=e=>{clearTimeout(to);no(e)};
     w.onmessage=e=>{const d=e.data;
-      if(d.ready){clearTimeout(to);ok({detect:(src,cr)=>{const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height,c=cr||{x:0,y:0,w:sw,h:sh},k=320/Math.max(c.w,c.h);
+      if(d.bench){if(w.br){w.br(d.gpu);w.br=null}return}
+      if(d.ready){clearTimeout(to);ok({bench:()=>new Promise(res=>{w.br=g=>{DET.gpu=g;res()};setTimeout(()=>{if(w.br){w.br=null;res()}},15000);const c=document.createElement('canvas');c.width=c.height=320;const x=c.getContext('2d');for(let i=0;i<30;i++){x.fillStyle='hsl('+(i*12)+',40%,'+(20+i%5*12)+'%)';x.fillRect(i*11,(i*37)%300,70,120)}createImageBitmap(c).then(bmp=>w.postMessage({bench:1,bmp},[bmp]))}),detect:(src,cr)=>{const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height,c=cr||{x:0,y:0,w:sw,h:sh},k=320/Math.max(c.w,c.h);
         return createImageBitmap(src,c.x,c.y,c.w,c.h,{resizeWidth:Math.max(1,Math.round(c.w*k)),resizeHeight:Math.max(1,Math.round(c.h*k))}).then(bmp=>new Promise(res=>{const i=++id;pend.set(i,r=>res(r.map(b=>({class:'person',bbox:[b[0]/k+c.x,b[1]/k+c.y,b[2]/k,b[3]/k]}))));w.postMessage({id:i,bmp:bmp},[bmp])}))}})}
       else if(d.err){clearTimeout(to);try{w.terminate()}catch(x){}no(d.err)}
       else{const f=pend.get(d.id);if(f){pend.delete(d.id);f(d.r)}}};
@@ -1175,6 +1189,7 @@ function detBoxes(){
   return o;
 }
 async function detBench(){
+  try{if(DET.m.bench)await DET.m.bench()}catch(e){}
   // mede a velocidade deste aparelho para equilibrar o jogo entre celulares diferentes
   try{const c=document.createElement('canvas');c.width=1280;c.height=720;const X=c.getContext('2d');for(let i=0;i<40;i++){X.fillStyle='hsl('+(i*9)+',40%,'+(20+i%5*12)+'%)';X.fillRect(i*32,(i*53)%720,160,200)}
     const cr={x:280,y:0,w:720,h:720},v=[];for(let i=0;i<4;i++){const t0=performance.now();await DET.m.detect(c,cr);if(i)v.push(performance.now()-t0)}
@@ -1264,8 +1279,9 @@ function dbgShow(now){
    'tarefas longas '+DBG.lt+' (max '+Math.round(DBG.ltm)+' ms)',
    'qualidade '+qi+' · tela '+W+'x'+H+' · DPR '+(devicePixelRatio||1),
    'camera '+(cam?(vid.videoWidth+'x'+vid.videoHeight+' @'+(st.frameRate?Math.round(st.frameRate):'?')):'nao')+' · modo '+mode,
-   'detector '+(DET.kind||(DET.ready?'?':'carregando'))+(DET.dur?' '+Math.round(DET.dur)+' ms':'')+' · cont '+(DET.cont?1:0),
+   'detector '+(DET.kind||(DET.ready?'?':'carregando'))+(DET.gpu?' GPU':' CPU')+(DET.dur?' '+Math.round(DET.dur)+' ms':'')+' · cont '+(DET.cont?1:0),
    'equilibrio: seu '+Math.round(DET.lat||0)+' ms · media '+BAL.T+' ms · atraso extra '+balExtra()+' ms · folga x'+balTol().toFixed(2),
+   'lanterna '+(TORCH.tk?'ok':'indisponivel')+' · pulsos '+TORCH.n+(TORCH.err?' · erro '+TORCH.err:''),
    'contagem real '+(DBG.cdMs?(DBG.cdMs/1000).toFixed(1)+' s':'...'),
    'CPU '+(navigator.hardwareConcurrency||'?')+' · RAM '+(navigator.deviceMemory||'?')+' GB'+(m?' · heap '+Math.round(m.usedJSHeapSize/1048576)+' MB':'')].join('\n');
   DBG.u=DBG.d=DBG.r=DBG.n=DBG.mx=0;DBG.lt=0;DBG.ltm=0;
@@ -1305,7 +1321,7 @@ async function startGame(){
   try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
   if(!window._oriOn){addEventListener('deviceorientation',onOri);window._oriOn=1}
   if(camOn){
-    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{const tk=stream.getVideoTracks()[0];TORCH.tk=tk&&tk.getCapabilities&&tk.getCapabilities().torch?tk:null}catch(e){TORCH.tk=null}}
+    try{if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:LOW?640:mode!=='solo'?960:1280},height:{ideal:LOW?480:mode!=='solo'?540:720}},audio:false});vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{const tk=stream.getVideoTracks()[0];TORCH.tk=tk&&tk.getCapabilities&&tk.getCapabilities().torch?tk:null;if(!TORCH.tk&&mode!=='solo')warn('Lanterna indisponível neste navegador/celular (tente o Chrome).')}catch(e){TORCH.tk=null}}
     catch(e){cam=false;warn(!navigator.mediaDevices?'Câmera indisponível (precisa de HTTPS): usando fundo simulado.':e&&e.name==='NotAllowedError'?'Permissão da câmera negada: usando fundo simulado. Libere nas configurações do navegador.':'Câmera não encontrada ou em uso: usando fundo simulado.')}
   }else{vid.classList.add('hide');cam=false}
   if(mode!=='solo'&&cam){loadDet();if(qi<2)setQ(2)}
