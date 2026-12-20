@@ -245,7 +245,7 @@ header{border-bottom-color:rgba(140,190,255,.32)}
         <div class="card ffa" id="mFfa" role="button" tabindex="0"><svg viewBox="0 0 200 130" preserveAspectRatio="xMidYMid meet"><defs><g id="rf" fill="#1d1f26" stroke="#07080c" stroke-width="1.2" stroke-linejoin="round"><path d="M-70 -3L-40 -6V6L-62 9L-72 6Z"/><rect x="-40" y="-7" width="46" height="13" rx="2"/><rect x="6" y="-5" width="34" height="9" rx="2" fill="#4a4f5c"/><rect x="40" y="-2.5" width="30" height="4"/><rect x="68" y="-4" width="6" height="7"/><path d="M-12 6H2L6 25H-6Z"/><path d="M-30 6H-22L-24 20H-32Z"/><rect x="-30" y="-10" width="16" height="3"/></g></defs><circle cx="160" cy="26" r="12" fill="#ffd9c2" opacity=".9"/><path d="M0 130V104L28 82L52 100L84 74L120 104L152 86L200 112V130Z" fill="#5a1d3c" opacity=".55"/><path d="M0 130V120L40 102L76 118L116 96L160 116L200 106V130Z" fill="#5a1d3c" opacity=".8"/><circle cx="100" cy="64" r="34" fill="none" stroke="#ffd9c2" stroke-width="1.5" opacity=".5"/><use href="#rf" transform="translate(100 66) rotate(-32) scale(.92)"/><use href="#rf" transform="translate(100 66) rotate(32) scale(-.92 .92)"/><circle cx="100" cy="66" r="3.5" fill="#ffd54f"/></svg>TODOS CONTRA TODOS<small>até 4 jogadores</small></div>
         <div class="card team" id="mTeam" role="button" tabindex="0"><svg viewBox="0 0 200 130" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="sa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ec8ff"/><stop offset="1" stop-color="#1768c9"/></linearGradient><linearGradient id="sb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5c"/><stop offset="1" stop-color="#d13c1a"/></linearGradient></defs><path d="M0 130V100L36 84L70 98L110 78L150 96L200 82V130Z" fill="#1c1b3f" opacity=".8"/><path d="M100 10V46M98 46L90 26M102 46L110 26" stroke="#cfc4ff" stroke-width="2" opacity=".5" fill="none"/><g transform="translate(126 68) scale(.95)"><path d="M0-30L26-20V6Q26 26 0 38Q-26 26-26 6V-20Z" fill="url(#sb)" stroke="#e9e2ff" stroke-width="2"/><path d="M-12-6L0-16L12-6M-12 6L0-4L12 6M-12 18L0 8L12 18" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(76 66) scale(1.05)"><path d="M0-30L26-20V6Q26 26 0 38Q-26 26-26 6V-20Z" fill="url(#sa)" stroke="#e9e2ff" stroke-width="2"/><path d="M-12-6L0-16L12-6M-12 6L0-4L12 6M-12 18L0 8L12 18" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>EQUIPES<small>Alfa × Bravo · até 6</small></div>
       </div>
-      <div id="camRow">CÂMERA AR <div class="sw on" id="camSw"><i></i></div></div>
+      <div id="camRow">CÂMERA AR <div class="sw on" id="camSw"><i></i></div><span style="margin-left:16px">LANTERNA</span><div class="sw" id="torSw"><i></i></div></div>
     </section>
     <section id="s-armory" class="scr hide">
       <div id="aName"></div>
@@ -271,7 +271,7 @@ header{border-bottom-color:rgba(140,190,255,.32)}
       <canvas id="qrm" title="Toque para ampliar"></canvas>
       <div id="slots"></div>
       <div id="lHint"></div>
-      <div id="lBar"><button class="fbtn sm" id="lMode">MODO</button><button class="fbtn sm" id="lLim">ABATES</button><button class="fbtn sm" id="lShare">CONVIDAR</button><button class="fbtn sm" id="lQr">QR CODE</button><button class="fbtn" id="lTeam">TROCAR DE EQUIPE</button><button class="fbtn gr" id="lGo">PRONTO</button></div>
+      <div id="lBar"><button class="fbtn sm" id="lMode">MODO</button><button class="fbtn sm" id="lLim">ABATES</button><button class="fbtn sm" id="lTor">LANTERNA</button><button class="fbtn sm" id="lShare">CONVIDAR</button><button class="fbtn sm" id="lQr">QR CODE</button><button class="fbtn" id="lTeam">TROCAR DE EQUIPE</button><button class="fbtn gr" id="lGo">PRONTO</button></div>
     </section>
     <section id="s-stand" class="scr hide"><div class="panel"><div>RANKING<br><span id="stTxt"></span><br><small style="opacity:.6;font-size:11px;letter-spacing:1px">Modelos 3D das armas: Quaternius (CC0) · Sons: Magnific</small></div></div></section>
 
@@ -300,7 +300,7 @@ function fsOnce(){ // tela cheia + paisagem sem travar o jogo (a promessa pode n
 window.AudioContext=window.AudioContext||window.webkitAudioContext;
 const mem={},ls={get(k,d){if(k in mem)return mem[k];try{const v=localStorage.getItem(k);return mem[k]=v==null?d:JSON.parse(v)}catch(e){return mem[k]=d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 /* ---------- sistema: capacidade, qualidade, avisos ---------- */
-const VER='2026.12.19-1839'; /* sobe a cada publicação: aparece em RECORDE e no ?dbg=1 (saber qual versão o amigo roda) */
+const VER='2026.12.20-0102'; /* sobe a cada publicação: aparece em RECORDE e no ?dbg=1 (saber qual versão o amigo roda) */
 const QP=(()=>{try{return new URLSearchParams(location.search)}catch(e){return{get:()=>null}}})();
 const TOUCH='ontouchstart' in window||navigator.maxTouchPoints>0;
 const LOW=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)||/Android [4-7][.;]/.test(navigator.userAgent);
@@ -335,7 +335,7 @@ function wsvg(t){
 }
 /* dados salvos podem estar corrompidos (tipo errado, armas que não existem): valida antes de usar, para o app nunca deixar de abrir */
 const num0=(v,d)=>Number.isFinite(+v)&&+v>=0?Math.floor(+v):d;
-let coins=num0(ls.get('lwCoins',0),0),own=(a=>Array.isArray(a)?a.filter(id=>WL.some(w=>w.id===id)):[])(ls.get('lwOwn',[])),best=num0(ls.get('lwBest',0),0),sel,pv,camOn=true;
+let coins=num0(ls.get('lwCoins',0),0),own=(a=>Array.isArray(a)?a.filter(id=>WL.some(w=>w.id===id)):[])(ls.get('lwOwn',[])),best=num0(ls.get('lwBest',0),0),sel,pv,camOn=true,torPref=ls.get('fndTorch',0)?1:0;
 for(const id of['viper','gepard'])if(!own.includes(id))own.push(id);
 sel=ls.get('lwSel','viper');if(!own.includes(sel))sel='viper';pv=sel;
 const REAL={viper:'Parecida com: pistola Staccato 2011 (9 mm)',gepard:'Parecida com: AK-47 / AKM (7,62×39)',rattler:'Parecida com: M4A1 / AR-15 (5,56×45)',squall:'Parecida com: Remington 870 (calibre 12)',kodiak:'Parecida com: AK-12 com silenciador (5,45×39)',locust:'Parecida com: FN P90 (5,7×28)'};
@@ -360,7 +360,7 @@ function paintBg(){
   const vg=x.createRadialGradient(w/2,h/2,h*.3,w/2,h/2,w*.7);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,10,.5)');x.fillStyle=vg;x.fillRect(0,0,w,h);
 }
 let cur='home';
-function show(s){$('xh').style.display='none';document.documentElement.classList.toggle('low',LOW||WEAK||qi>=2);
+function show(s){clrUI(0);$('xh').style.display='none';document.documentElement.classList.toggle('low',LOW||WEAK||qi>=2);
   cur=s;
   if(R3&&s!=='home'&&s!=='armory')place3(null);
   for(const x of['home','mode','armory','stand','room','lobby'])$('s-'+x).classList.toggle('hide',x!==s);
@@ -379,6 +379,7 @@ $('play').onclick=()=>{
   overlay('ANTES DE JOGAR','Olhe ao redor com cuidado: não ande, corra nem atravesse a rua olhando para a tela.\nCom a câmera, o jogo analisa pessoas só no seu aparelho (nada é gravado nem enviado). Não aponte para quem não quer participar.','ENTENDI',()=>{ls.set('lwSafe',1);$('over').classList.add('hide');show('mode')},'VOLTAR',()=>$('over').classList.add('hide'));
 };
 $('camSw').onclick=()=>{camOn=!camOn;$('camSw').classList.toggle('on',camOn)};
+$('torSw').classList.toggle('on',!!torPref);$('torSw').onclick=()=>{torPref^=1;ls.set('fndTorch',torPref);$('torSw').classList.toggle('on',!!torPref)};
 $('mSolo').onclick=()=>{mode='solo';MP=null;startGame()};
 $('mFfa').onclick=()=>openRoom('ffa');
 $('mTeam').onclick=()=>openRoom('team');
@@ -699,9 +700,18 @@ async function torchFind(vc){
     stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});vid.srcObject=stream;await vid.play();
   }catch(e){TORCH.err='find:'+String(e&&e.name||e)}
 }
+async function torchInit(tk){
+  const T=TORCH;T.tk=null;
+  if(window.AndroidTorch){ /* app: tenta a lanterna do Android; se o celular não deixar acendê-la com a câmera aberta, cai no caminho do navegador */
+    let ok=false;try{ok=!!window.AndroidTorch.set(true);setTimeout(()=>{try{window.AndroidTorch.set(false)}catch(e){}},150)}catch(e){}
+    if(ok){T.tk={native:1};return}
+    try{T.err='nativo: '+(window.AndroidTorch.err?window.AndroidTorch.err():'sem resposta')}catch(e){}
+  }
+  T.tk=tk&&await torchProbe(tk)?tk:null;if(!T.tk)await torchFind(CAMC());
+}
 function torchSet(on){
   const T=TORCH,tk=T.tk;
-  if(tk&&tk.native)return Promise.resolve(window.AndroidTorch.set(on));
+  if(tk&&tk.native)return window.AndroidTorch.set(on)?Promise.resolve():Promise.reject({name:'nativo'});
   if(T.fill&&T.ic)return T.ic.setOptions({fillLightMode:on?'torch':'off'});
   return tk.applyConstraints({advanced:[{torch:on}]}).catch(e=>{
     T.err=String(e&&e.name||e);
@@ -1139,9 +1149,9 @@ let myName=cleanName(ls.get('lwName','Jogador'+(10+Math.random()*90|0)));
 /* convidado nunca confia no que o anfitrião manda: campos são validados/limitados antes de virar HTML ou estado */
 function cleanLob(l){
   if(!l||!Array.isArray(l.players))return null;const mode=l.mode==='team'?'team':'ffa';
-  return{mode,limit:LIMS.includes(l.limit)?l.limit:mode==='team'?15:10,players:l.players.slice(0,6).map(p=>{p=p||{};return{id:String(p.id||'').slice(0,64),name:cleanName(p.name),team:p.team?1:0,ready:!!p.ready,wp:wp(p.wp).id,ping:Number.isFinite(p.ping)?Math.max(0,Math.min(9999,p.ping|0)):null}})}
+  return{mode,torch:l.torch?1:0,limit:LIMS.includes(l.limit)?l.limit:mode==='team'?15:10,players:l.players.slice(0,6).map(p=>{p=p||{};return{id:String(p.id||'').slice(0,64),name:cleanName(p.name),team:p.team?1:0,ready:!!p.ready,wp:wp(p.wp).id,ping:Number.isFinite(p.ping)?Math.max(0,Math.min(9999,p.ping|0)):null}})}
 }
-function cleanStart(m){const l=cleanLob({mode:m.mode,limit:m.limit,players:m.players});if(!l||l.players.length<1)return null;l.t='start';l.players.forEach((p,i)=>{p.idx=i});return l}
+function cleanStart(m){const l=cleanLob({mode:m.mode,torch:m.torch,limit:m.limit,players:m.players});if(!l||l.players.length<1)return null;l.t='start';l.players.forEach((p,i)=>{p.idx=i});return l}
 const newCode=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ';return Array.from({length:5},()=>a[Math.random()*a.length|0]).join('')};
 const rStat=s=>{$('rStatus').textContent=s};
 const tx=(c,m)=>{try{c&&c.open&&c.send(m)}catch(e){}};
@@ -1169,7 +1179,7 @@ async function createRoom(){
   roomCode=newCode();isHost=true;myId='host';
   const to=creTo=setTimeout(()=>{if(my!==NG)return;cleanNet();rStat('Sem conexão com o servidor de salas — tente Wi-Fi.')},12000);
   peer=mkPeer('fnd-'+roomCode);
-  peer.on('open',()=>{if(my!==NG)return;clearTimeout(to);lob={mode:netMode,limit:netMode==='team'?15:10,players:[{id:'host',name:myName,team:0,ready:true,wp:sel}]};history.replaceState(null,'','#'+roomCode);show('lobby');renderLobby()});
+  peer.on('open',()=>{if(my!==NG)return;clearTimeout(to);lob={mode:netMode,torch:torPref,limit:netMode==='team'?15:10,players:[{id:'host',name:myName,team:0,ready:true,wp:sel}]};history.replaceState(null,'','#'+roomCode);show('lobby');renderLobby()});
   peer.on('disconnected',()=>{try{peer&&!peer.destroyed&&peer.reconnect()}catch(e){}});
   peer.on('error',e=>{if(my!==NG)return;clearTimeout(to);if(e.type==='unavailable-id'){createRoom();return}if(!lob){cleanNet();rStat(netErr(e))}});
   peer.on('connection',c=>{if(conns.length>=8){c.on('open',()=>{try{c.close()}catch(e){}});return}c.on('data',m=>hostRecv(c,m));c.on('open',()=>{c._o=performance.now();seen.set(c.peer,c._o);conns.push(c)});c.on('close',()=>dropPeer(c));c.on('error',()=>dropPeer(c))});
@@ -1226,6 +1236,7 @@ function hostRecv(c,m){
     lob.players.push({id:c.peer,name:nm,team:lob.mode==='team'?(n<=k?0:1):0,ready:false,wp:wp(m.wp).id});sendLobby();return;
   }
   const me=lob.players.find(p=>p.id===c.peer);if(!me)return;
+  if(m.t==='torch'){if(MP)return;lob.torch=m.v?1:0;sendLobby();return}
   if(m.t==='ready'||m.t==='team'){
     if(MP)return;
     if(m.t==='ready')me.ready=!!m.v;else if(lob.mode==='team')me.team=m.v?1:0;
@@ -1275,7 +1286,7 @@ function renderLobby(){
   const col=(nm,tm)=>`<div class="col"><h4 style="color:${TEAMC[tm]}">${nm}</h4>${lob.players.filter(p=>p.team===tm).map(p=>card(p,lob.players.indexOf(p))).join('')}</div>`;
   $('slots').innerHTML=team?col('ALFA',0)+col('BRAVO',1):`<div class="col">${lob.players.map(card).join('')}</div>`;
   $('lTeam').classList.toggle('hide',!team);$('lMode').classList.toggle('hide',!isHost);$('lLim').classList.toggle('hide',!isHost);
-  $('lMode').textContent=team?'MODO: EQUIPES':'MODO: TODOS x TODOS';$('lLim').textContent='ABATES: '+lob.limit;
+  $('lMode').textContent=team?'MODO: EQUIPES':'MODO: TODOS x TODOS';$('lLim').textContent='ABATES: '+lob.limit;$('lTor').textContent='LANTERNA: '+(lob.torch?'LIGADA':'DESLIGADA');$('lTor').classList.toggle('gr',!!lob.torch);
   const me=lob.players.find(p=>p.id===myId);
   if(isHost){
     const okT=!team||(lob.players.some(p=>p.team===0)&&lob.players.some(p=>p.team===1));
@@ -1300,6 +1311,7 @@ $('lMode').onclick=()=>{
   if(lob.players.length>MAXP(to))return rStatLobby('Jogadores demais para esse modo (máx. '+MAXP(to)+').');
   lob.mode=to;lob.limit=to==='team'?15:10;lob.players.forEach((p,i)=>{p.team=to==='team'?i%2:0});sendLobby();
 };
+$('lTor').onclick=()=>{if(!lob||MP)return;if(isHost){lob.torch=lob.torch?0:1;torPref=lob.torch;ls.set('fndTorch',torPref);sendLobby()}else tx(hostConn,{t:'torch',v:lob.torch?0:1})}; /* qualquer jogador liga/desliga: vale para todos */
 $('lLim').onclick=()=>{if(!isHost||MP)return;lob.limit=LIMS[(LIMS.indexOf(lob.limit)+1)%LIMS.length];sendLobby()};
 const rStatLobby=s=>{$('lHint').textContent=s};
 $('lShare').onclick=async()=>{
@@ -1347,12 +1359,12 @@ $('rCode').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-
 function hostStart(){
   if(!isHost||MP||lob.players.length<(DEV?1:2))return;
   const ps=lob.players.slice();if(lob.mode==='team')ps.sort((a,b)=>a.team-b.team);
-  const m={t:'start',mode:lob.mode,limit:lob.limit,players:ps.map((p,i)=>({id:p.id,name:p.name,team:p.team,wp:p.wp,idx:i}))};
+  const m={t:'start',mode:lob.mode,torch:lob.torch?1:0,limit:lob.limit,players:ps.map((p,i)=>({id:p.id,name:p.name,team:p.team,wp:p.wp,idx:i}))};
   send(m);startMatch(m);
 }
 function startMatch(m){
   mode=m.mode;const n=m.players.length;reset();
-  MP={mode:m.mode,over:false,limit:LIMS.includes(m.limit)?m.limit:m.mode==='team'?15:10,respT:0,feed:[],
+  MP={mode:m.mode,torch:m.torch?1:0,over:false,limit:LIMS.includes(m.limit)?m.limit:m.mode==='team'?15:10,respT:0,feed:[],
     players:m.players.map(p=>(Object.assign({},p,{hp:100,alive:true,deadAt:0,lastDmg:0,kills:0,deaths:0,th:2*Math.PI*p.idx/n,flash:0,gone:false})))};
   const me=MP.players.find(p=>p.id===myId);if(!me){leaveRoom('Você não está na partida.');return}
   MP.me=me;WP=wp(me.wp);
@@ -1486,6 +1498,37 @@ const balExtra=()=>{const d=BAL.T-(DET.lat||0);return BAL.T&&DET.lat&&d>40?Math.
 const balTol=()=>{const r=BAL.T&&DET.lat?(DET.lat-BAL.T)/BAL.T:0;return r>.15?1+Math.min(.8,r*.6):1}; /* teto 1,8× (antes 3,2×) */
 const DET={cont:/[?&]det=cont/.test(location.search),m:null,ready:0,ld:0,busy:0,bx:[],at:0,vw:0,vh:0,ts:0};
 const DETON=()=>!!(MP&&cam&&!DET.off); /* DET.off: detector indisponível nesta partida → soldados virtuais */
+/* amigo x inimigo pela cor da roupa (só multijogador com câmera): MARCAR INIMIGO/AMIGO mirando no peito de alguém; depois só vale tiro em quem tem cor parecida com a do inimigo
+   (e mais parecida com ele do que com o amigo). Sem marca = qualquer pessoa vale, como antes. Marcar sem ninguém na mira apaga a marca. */
+const CLR={en:null,fr:null,thr:46,cv:null};
+function clrSample(src,bb){
+  try{const cv=CLR.cv||(CLR.cv=document.createElement('canvas'));cv.width=cv.height=12;const X=cv.getContext('2d',{willReadFrequently:true}),sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;
+    const x=Math.max(0,bb[0]+bb[2]*.25),y=Math.max(0,bb[1]+bb[3]*.2),w=Math.max(2,Math.min(bb[2]*.5,sw-x)),h=Math.max(2,Math.min(bb[3]*.3,sh-y));
+    X.drawImage(src,x,y,w,h,0,0,12,12);const d=X.getImageData(0,0,12,12).data,ch=[[],[],[]];
+    for(let i=0;i<d.length;i+=4){ch[0].push(d[i]);ch[1].push(d[i+1]);ch[2].push(d[i+2])}
+    const md=a=>a.sort((p,q)=>p-q)[a.length>>1];return[md(ch[0]),md(ch[1]),md(ch[2])]; /* mediana: ignora braço/fundo que entrou na amostra */
+  }catch(e){return null}
+}
+function clrD(a,b){const f=c=>[.299*c[0]+.587*c[1]+.114*c[2],-.1687*c[0]-.3313*c[1]+.5*c[2],.5*c[0]-.4187*c[1]-.0813*c[2]],p=f(a),q=f(b);return Math.hypot(p[1]-q[1],p[2]-q[2])+.35*Math.abs(p[0]-q[0])}
+function clrOk(src,bb){
+  if(!CLR.en)return true;const c=clrSample(src,bb);if(!c)return true;
+  const de=clrD(c,CLR.en);return de<=CLR.thr&&(!CLR.fr||de<clrD(c,CLR.fr));
+}
+function clrUI(on){const a=$('clrEn'),b=$('clrFr');if(!a)return;const d=on?'block':'none';if(a.style.display!==d){a.style.display=d;b.style.display=d}}
+function clrBtns(){for(const[id,k]of[['clrEn','en'],['clrFr','fr']]){const b=$(id),c=CLR[k];b.style.background=c?'rgb('+c.join(',')+')':'rgba(0,0,0,.5)';b.style.color=c&&(c[0]*.3+c[1]*.6+c[2]*.1)>140?'#000':'#fff'}}
+async function clrMark(kind){
+  if(!DETON()||!DET.m||DET.busy||(!window.__detSrc&&vid.readyState<2)){warn('Detector ainda ocupado: toque de novo.',2000);return}
+  const src=window.__detSrc||vid,sw_=src.videoWidth||src.width,sh_=src.videoHeight||src.height,q_=Math.round(Math.min(sw_,sh_)*.9),nm=kind==='en'?'inimigo':'amigo';DET.busy=1;
+  try{
+    const r=await detRun(src,{x:Math.round((sw_-q_)/2),y:Math.round((sh_-q_)/2),w:q_,h:q_});DET.vw=sw_;DET.vh=sh_;
+    const cx=W/2,cy=H/2;let best=null,bd=1e9;
+    for(const o of r){if(o.class!=='person')continue;const b=detMap(o.bbox),d=Math.hypot(b.x+b.w/2-cx,b.y+b.h/2-cy);if(cx>=b.x&&cx<=b.x+b.w&&cy>=b.y&&cy<=b.y+b.h&&d<bd){bd=d;best=o}}
+    if(!best){CLR[kind]=null;warn('Ninguém na mira: marca do '+nm+' apagada. Mire no peito e toque de novo.',3000)}
+    else{CLR[kind]=clrSample(src,best.bbox);warn(CLR[kind]?'Cor do '+nm+' marcada'+(kind==='en'?': só quem veste algo parecido conta como alvo.':': esse não será alvo.'):'Não deu para ler a cor: tente de novo.',3500);navigator.vibrate&&navigator.vibrate(25)}
+  }catch(e){warn('Não deu para marcar: tente de novo.',2500)}
+  DET.busy=0;clrBtns();
+}
+{const mk=(id,txt,left,kind)=>{const b=document.createElement('button');b.id=id;b.textContent=txt;b.style.cssText='position:fixed;top:6px;left:'+left+'px;z-index:15;height:30px;padding:0 10px;border:2px solid rgba(255,255,255,.55);border-radius:15px;background:rgba(0,0,0,.5);color:#fff;font:800 11px system-ui,sans-serif;letter-spacing:1px;display:none';b.onclick=e=>{e.stopPropagation();clrMark(kind)};document.body.appendChild(b)};mk('clrEn','MARCAR INIMIGO',6,'en');mk('clrFr','MARCAR AMIGO',138,'fr')}
 async function mpDet(){
   // MediaPipe (EfficientDet-Lite0): mais rápido e preciso que o coco-ssd no celular
   const imp=new Function('u','return import(u)'),V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',mod=await imp(V+'/vision_bundle.mjs'),fs=await mod.FilesetResolver.forVisionTasks(V+'/wasm');
@@ -1607,8 +1650,8 @@ function detShot(pre){
   const src=window.__detSrc||vid,t0=performance.now(),sw_=src.videoWidth||src.width,sh_=src.videoHeight||src.height,q_=Math.round(Math.min(sw_,sh_)*.9),y0=yaw,p0=pitch,cred=!!lk||!!pre;DET.busy=1;
   detRun(src,{x:Math.round((sw_-q_)/2),y:Math.round((sh_-q_)/2),w:q_,h:q_}).then(r=>{
     DET.vw=src.videoWidth||src.width;DET.vh=src.videoHeight||src.height;DET.dur=performance.now()-t0;DET.lat=DET.lat?DET.lat*.7+DET.dur*.3:DET.dur;
-    const bx=r.filter(o=>o.class==='person').map(o=>detMap(o.bbox)),cx=W/2,cy=H/2;let hit=null;
-    for(const b of bx){const m=Math.min(b.w,b.h)*.12*balTol()+H*.012;if(cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m){hit={b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35};break}}
+    const bx=r.filter(o=>o.class==='person').map(o=>{const b=detMap(o.bbox);b.ok=clrOk(src,o.bbox);return b}),cx=W/2,cy=H/2;let hit=null;
+    for(const b of bx){if(!b.ok)continue;const m=Math.min(b.w,b.h)*.12*balTol()+H*.012;if(cx>=b.x-m&&cx<=b.x+b.w+m&&cy>=b.y-m&&cy<=b.y+b.h+m){hit={b,head:cy<b.y+b.h*.22&&Math.abs(cx-(b.x+b.w/2))<b.w*.35};break}}
     DET.shotBx=bx;DET.shotAt=performance.now();DET.shotHit=!!hit;
     const qs=DET.pq||[];DET.pq=[];
     if(hit){
@@ -1631,7 +1674,7 @@ function drawDet(){
   label('DETECTOR: '+(DET.kind||'?')+(DET.dur?' · '+Math.round(DET.dur)+' ms':''),W/2,H*.97,H*.022,'rgba(255,255,255,.35)','center');
   if(!DET.cont){
     const age=performance.now()-(DET.shotAt||0);
-    if(age<700&&DET.shotBx){g.globalAlpha=1-age/700;g.lineWidth=3*D;g.strokeStyle=DET.shotHit?'#ff1744':'rgba(255,255,255,.7)';for(const b of DET.shotBx){const c=Math.min(b.w,b.h)*.2;g.beginPath();for(const[px,py,dx,dy]of[[b.x,b.y,1,1],[b.x+b.w,b.y,-1,1],[b.x,b.y+b.h,1,-1],[b.x+b.w,b.y+b.h,-1,-1]]){g.moveTo(px+dx*c,py);g.lineTo(px,py);g.lineTo(px,py+dy*c)}g.stroke()}g.globalAlpha=1}
+    if(age<700&&DET.shotBx){g.globalAlpha=1-age/700;g.lineWidth=3*D;for(const b of DET.shotBx){g.strokeStyle=b.ok===false?'#69f0ae':DET.shotHit?'#ff1744':'rgba(255,255,255,.7)';const c=Math.min(b.w,b.h)*.2;g.beginPath();for(const[px,py,dx,dy]of[[b.x,b.y,1,1],[b.x+b.w,b.y,-1,1],[b.x,b.y+b.h,1,-1],[b.x+b.w,b.y+b.h,-1,-1]]){g.moveTo(px+dx*c,py);g.lineTo(px,py);g.lineTo(px,py+dy*c)}g.stroke()}g.globalAlpha=1}
     return;
   }
   const a=detAim();g.lineWidth=3*D;
@@ -1643,6 +1686,7 @@ function drawDet(){
   }
 }
 function drawPlayers(){
+  clrUI(DETON()&&!paused&&!MP.over);
   if(DETON()){drawDet();return}
   for(const p of MP.players){
     if(p===MP.me||!p.alive||p.gone)continue;
@@ -1744,7 +1788,9 @@ async function startGame(){
   try{await tmo(ori,12000)}catch(e){}
   if(!window._oriOn){addEventListener('deviceorientation',onOri);window._oriOn=1}
   if(camOn){
-    try{if(!camLive()){stream=null;stream=await navigator.mediaDevices.getUserMedia({video:CAMC(),audio:false})}vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{const tk=stream.getVideoTracks()[0];if(window.AndroidTorch)TORCH.tk={native:1};else{TORCH.tk=tk&&await torchProbe(tk)?tk:null;if(!TORCH.tk)await torchFind(CAMC())}warn(TORCH.tk?'Lanterna pronta: ela acende a cada tiro.':'Lanterna indisponível neste celular.',4000)}catch(e){TORCH.tk=null}}
+    try{if(!camLive()){stream=null;stream=await navigator.mediaDevices.getUserMedia({video:CAMC(),audio:false})}vid.srcObject=stream;await vid.play();vid.classList.remove('hide');cam=true;try{if(MP?MP.torch:torPref){if(!(TORCH.tk&&camLive())){TORCH.err='';await torchInit(stream.getVideoTracks()[0])}
+      warn(TORCH.tk?(MP?'Lanterna ligada para todos: acende a cada tiro.':'Lanterna ligada: acende a cada tiro.'):window.AndroidTorch?'Lanterna falhou neste celular ('+(TORCH.err||'sem resposta')+').':'Lanterna indisponível no navegador deste celular. Abra pelo app Fernandes.',4500);
+      if(TORCH.tk&&!TORCH.tk.native)torchPulse()}else TORCH.tk=null}catch(e){TORCH.tk=null}}
     catch(e){cam=false;warn(!navigator.mediaDevices?'Câmera indisponível (precisa de HTTPS): usando fundo simulado.':e&&e.name==='NotAllowedError'?'Permissão da câmera negada: usando fundo simulado. Libere nas configurações do navegador.':'Câmera não encontrada ou em uso: usando fundo simulado.')}
   }else camStop();
   if(mode!=='solo'&&cam){DET.off=0;DET.fails=0;DET.retryAt=0;DET.dead=0;loadDet();if(qi<2&&WEAK)setQ(2)}
