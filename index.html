@@ -301,7 +301,7 @@ function fsOnce(){ // tela cheia + paisagem sem travar o jogo (a promessa pode n
 window.AudioContext=window.AudioContext||window.webkitAudioContext;
 const mem={},ls={get(k,d){if(k in mem)return mem[k];try{const v=localStorage.getItem(k);return mem[k]=v==null?d:JSON.parse(v)}catch(e){return mem[k]=d}},set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 /* ---------- sistema: capacidade, qualidade, avisos ---------- */
-const VER='2026.12.20-1043'; /* sobe a cada publicação: aparece em RECORDE e no ?dbg=1 (saber qual versão o amigo roda) */
+const VER='2026.12.20-1637'; /* sobe a cada publicação: aparece em RECORDE e no ?dbg=1 (saber qual versão o amigo roda) */
 const QP=(()=>{try{return new URLSearchParams(location.search)}catch(e){return{get:()=>null}}})();
 const TOUCH='ontouchstart' in window||navigator.maxTouchPoints>0;
 const LOW=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)||/Android [4-7][.;]/.test(navigator.userAgent);
@@ -434,7 +434,19 @@ function loadHand(){
   sc.onload=()=>{try{new THREE.GLTFLoader().load('mao.glb',g=>{HAND3=g.scene;HAND3.traverse(m=>{if(m.material){m.material.side=THREE.DoubleSide;m.material.metalness=0;m.material.roughness=.85}});if(playing&&gun3)setGun(WP,true)},undefined,()=>{})}catch(e){}};
   document.head.appendChild(sc);
 }
+/* mãos por arma: [x,y,z, tamanho, rx,ry,rz] em coordenadas da arma (r = mão de tiro, l = mão de apoio); o centro do punho vai exatamente no ponto */
+let HID='';
+const HT={
+ viper:{r:[-.45,-.2,-.35,1.8,0,.5,-.6]},
+ gepard:{r:[-1.8,-.5,-.3,1.7,0,.5,-.6],l:[1,.7,-.25,1.7,0,-.4,-.15]},
+ rattler:{r:[-.81,-.5,-.3,1.7,0,.5,-.6],l:[.84,.54,-.25,1.7,0,-.4,-.15]},
+ squall:{r:[-1.33,-.5,-.3,1.9,0,.5,-.6],l:[.57,.4,-.25,1.9,0,-.4,-.15]},
+ kodiak:{r:[-.93,-.45,-.3,1.7,0,.5,-.6],l:[.78,.66,-.25,1.7,0,-.4,-.15]},
+ locust:{r:[-.38,-.48,-.3,1.4,0,.5,-.6],l:[1.4,.3,-.25,1.4,0,-.4,-.15]}};
 function addHand3(Q,L,sy,pistol){
+  const T=HT[HID];if(T){const b=new THREE.Box3().setFromObject(HAND3),sz=b.getSize(new THREE.Vector3()),ct=b.getCenter(new THREE.Vector3()),mx=Math.max(sz.x,sz.y,sz.z);
+    const mk=(a,mir)=>{const m=HAND3.clone(true);m.traverse(o=>{o.userData.sh=1});if(CHEAP())m.traverse(o=>{if(o.material&&!o.material.isMeshLambertMaterial){const q=o.material;o.material=new THREE.MeshLambertMaterial({map:q.map,color:q.color,side:2})}});m.position.set(-ct.x,-(ct.y+.22*sz.y),-ct.z);const w=new THREE.Group();w.add(m);const o=new THREE.Group();o.add(w);const k=a[3]/mx;o.scale.set(k*(mir?-1:1),k,k);o.rotation.set(a[4],a[5],a[6]);o.position.set(a[0],a[1],a[2]);Q.add(o)};
+    mk(T.r,0);if(T.l)mk(T.l,1);return}
   const b=new THREE.Box3().setFromObject(HAND3),sz=b.getSize(new THREE.Vector3()),ct=b.getCenter(new THREE.Vector3()),k=Math.min(L,4.2)/Math.max(sz.x,sz.y,sz.z);
   const mk=(sc,mir,x,y,z,rx,ry,rz)=>{const m=HAND3.clone(true);m.traverse(o=>{o.userData.sh=1});if(CHEAP())m.traverse(o=>{if(o.material&&!o.material.isMeshLambertMaterial){const q=o.material;o.material=new THREE.MeshLambertMaterial({map:q.map,color:q.color,side:2})}});m.position.copy(ct).multiplyScalar(-1);const w=new THREE.Group();w.add(m);const o=new THREE.Group();o.add(w);o.scale.set(sc*k*(mir?-1:1),sc*k,sc*k);o.rotation.set(rx,ry,rz);o.position.set(x,y,z);Q.add(o)};
   const sm=L<4&&!pistol;
@@ -446,13 +458,15 @@ const HQ=()=>!LOW&&!WEAK; /* visual extra: nunca no aparelho fraco */
 const MT=(c,m=.7,r=.4)=>CHEAP()?new THREE.MeshLambertMaterial({color:c}):new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,envMapIntensity:.7});
 function bx(G,w,h,d,x,y,z,c,m,rz=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),MT(c,m));o.position.set(x,y,z);o.rotation.z=rz;G.add(o);return o}
 function cy(G,r,l,x,y,z,c){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,16),MT(c,.8,.3));o.rotation.z=Math.PI/2;o.position.set(x,y,z);G.add(o)}
+/* paleta realista por peça do modelo (aço, polímero preto, madeira) */
+const PAL={Black:'#1d1e22',Black2:'#101114',DarkMetal:'#4b505a',Metal:'#a1a9b3',DarkWood:'#4a2f1d',Wood:'#8a5a35',Main:'#3f4a56',MainDark:'#232930',MainLight:'#667384'};
 function buildGun(w,h){
   const m=MODELS&&MODELS[w.id];
   if(!m)return buildBlocks(w.t,false);
   const G=new THREE.Group();
-  for(const k in m.g){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(m.g[k],3));geo.computeVertexNormals();let c=m.c[k]||[.5,.5,.5];if(HQ()){const l=(c[0]*.3+c[1]*.59+c[2]*.11)*.6+.03;c=[c[0]*.35+l*.65*.8,c[1]*.35+l*.65*.85,c[2]*.35+l*.65*1.05]} /* HQ: tom de aço (menos verde chapado) */G.add(new THREE.Mesh(geo,MT(new THREE.Color(Math.min(1,c[0]*1.8+.05),Math.min(1,c[1]*2.4+.07),Math.min(1,c[2]*1.8+.06)),HQ()?.55:.2,HQ()?.38:.5)))}
+  for(const k in m.g){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(m.g[k],3));geo.computeVertexNormals();const pc=PAL[k]||'#4a4f59';G.add(new THREE.Mesh(geo,MT(new THREE.Color(pc).multiplyScalar(CHEAP()?.5:1),HQ()?(/Wood/.test(k)?.05:.7):.2,HQ()?(/Wood/.test(k)?.6:.32):.5)))}
   const b=new THREE.Box3().setFromObject(G),sz=b.getSize(new THREE.Vector3()),ct=b.getCenter(new THREE.Vector3());
-  G.position.sub(ct);const Q=new THREE.Group(),L=LEN[w.t];G.scale.setScalar(L/Math.max(sz.x,sz.y,sz.z));G.position.multiplyScalar(L/Math.max(sz.x,sz.y,sz.z));Q.add(G);Q.userData.len=L;if(h)addHands(Q,L,sz.y*(L/Math.max(sz.x,sz.y,sz.z)),w.t==='pistol');return Q;
+  G.position.sub(ct);const Q=new THREE.Group(),L=LEN[w.t];G.scale.setScalar(L/Math.max(sz.x,sz.y,sz.z));G.position.multiplyScalar(L/Math.max(sz.x,sz.y,sz.z));Q.add(G);Q.userData.len=L;HID=w.id;if(h)addHands(Q,L,sz.y*(L/Math.max(sz.x,sz.y,sz.z)),w.t==='pistol');return Q;
 }
 function buildBlocks(t,hand){
   const G=new THREE.Group(),dk='#23262d',bl='#15161a',gr='#3a3e48',cu='#d98c4a',wd='#6b4a32';
@@ -561,7 +575,7 @@ function render3game(){
   let sx=0;
   if(qi<=1&&!WEAK){const d_=R3.py===undefined?0:norm(yaw-R3.py);R3.py=yaw;R3.sw=(R3.sw||0)*.82+d_*.18;sx=Math.round(Math.max(-1,Math.min(1,R3.sw*.35))*40)/40;if(Math.abs(sx)<.03)sx=0}else R3.sw=0; /* a arma atrasa um pouco ao girar o celular */
   gun3.rotation.set(recoil*.08+.1,Math.PI/2+.42*(1-z)+.1*z+sx*.1,-.04-sx*.07);
-  gun3.position.set(.3*(1-z)-sx*.05,-.4*(1-z)-.3*z+recoil*.02,-(.75+(gun3.userData.len||3.6)*.15)+recoil*.1);
+  gun3.position.set(.3*(1-z)-sx*.05,-.27*(1-z)-.3*z+recoil*.02,-(.75+(gun3.userData.len||3.6)*.15)+recoil*.1);
   gun3.userData.flash.visible=false;
   let hl=0;if(R3.hem&&EN.n){hl=Math.round((.8+EN.lm[eb(yaw)]*1.8)*10);R3.hem.intensity=hl/10} /* luz do ambiente real (câmera) acompanha a arma */
   const k_=recoil.toFixed(3)+'|'+sx+'|'+zv.toFixed(3)+'|'+gun3.id+'|'+VW+'x'+VH+'|'+qi+'|'+hl;
